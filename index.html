@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo Taller de Servicio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: app shell — dark sidebar of sections, work area on the right, order detail opens as a side drawer */
+:root{
+  --bg:#eef0ec; --surface:#ffffff; --surface-2:#f5f6f3; --line:#dde1d9; --fg:#1b1f1a; --muted:#646b61;
+  --side:#151816; --side-fg:#e6e9e3; --side-muted:#8d958a; --side-hover:#23281f;
+  --accent:#2f8a1f; --accent-fg:#ffffff; --accent-soft:#e5f1df;
+  --red:#c2382b; --red-soft:#fbe9e6; --amber:#9a6412; --amber-soft:#fbf0d9; --green:#2f8a1f; --green-soft:#e5f1df;
+  --plate:#151816; --plate-fg:#ffffff; --shadow:0 1px 2px rgba(20,30,15,.06),0 4px 14px rgba(20,30,15,.06);
+  --font-body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111411; --surface:#1a1e1a; --surface-2:#212621; --line:#2e342d; --fg:#e7ebe4; --muted:#9aa395;
+  --side:#0a0c0a; --side-fg:#e6e9e3; --side-muted:#858d82; --side-hover:#1a1f19;
+  --accent:#6cc04a; --accent-fg:#0d140b; --accent-soft:#1e3118;
+  --red:#ef7366; --red-soft:#3a1e1a; --amber:#e3ac4c; --amber-soft:#35290f; --green:#6cc04a; --green-soft:#1e3118;
+  --plate:#e7ebe4; --plate-fg:#111411; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111411; --surface:#1a1e1a; --surface-2:#212621; --line:#2e342d; --fg:#e7ebe4; --muted:#9aa395;
+  --side:#0a0c0a; --side-fg:#e6e9e3; --side-muted:#858d82; --side-hover:#1a1f19;
+  --accent:#6cc04a; --accent-fg:#0d140b; --accent-soft:#1e3118;
+  --red:#ef7366; --red-soft:#3a1e1a; --amber:#e3ac4c; --amber-soft:#35290f; --green:#6cc04a; --green-soft:#1e3118;
+  --plate:#e7ebe4; --plate-fg:#111411; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);font-weight:700;margin:0;text-wrap:balance;letter-spacing:.01em}
+.num{font-variant-numeric:tabular-nums}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* shell */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);height:100%}
+.side{background:var(--side);color:var(--side-fg);display:flex;flex-direction:column;overflow-y:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:18px 16px 16px;border-bottom:1px solid #ffffff14}
+.brand-mark{width:36px;height:36px;border-radius:50%;background:var(--accent);display:grid;place-items:center;color:var(--accent-fg);flex:none}
+.brand-name{font-family:var(--font-display);font-size:20px;font-weight:700;line-height:1;letter-spacing:.03em;text-transform:uppercase}
+.brand-sub{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--side-muted);margin-top:4px}
+.nav{display:flex;flex-direction:column;gap:2px;padding:12px 10px;flex:1}
+.nav button{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--side-fg);padding:9px 10px;border-radius:8px;text-align:left;font-weight:500;font-size:14.5px}
+.nav button:hover{background:var(--side-hover)}
+.nav button.on{background:var(--accent);color:var(--accent-fg)}
+.nav .badge{margin-left:auto;background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px}
+.nav button.on .badge{background:#ffffff;color:var(--red)}
+.who{padding:14px 16px;border-top:1px solid #ffffff14;font-size:13px}
+.who small{display:block;color:var(--side-muted);letter-spacing:.12em;text-transform:uppercase;font-size:10.5px;margin-bottom:4px}
+.who button{background:none;border:0;color:var(--side-muted);padding:0;margin-top:6px;font-size:12.5px;text-decoration:underline}
+
+.main{display:flex;flex-direction:column;min-width:0;height:100%;overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;background:var(--surface);border-bottom:1px solid var(--line);padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));position:relative}
+.top::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--accent) 0 50%,var(--fg) 50% 100%);opacity:.85}
+.top h1{font-size:24px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-btn{display:none;background:none;border:1px solid var(--line);border-radius:8px;padding:6px}
+.search{width:min(300px,30vw);padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.demo-pill{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);background:var(--amber-soft);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.bell{position:relative;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.bell .count{position:absolute;top:-8px;right:-8px;background:var(--red);color:#fff;border-radius:999px;font-size:11px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
+.content{flex:1;overflow-y:auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+.wrap.narrow{max-width:720px}
+.wrap.wide{max-width:none}
+
+/* atoms */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.pad{padding:18px 20px}
+.eyebrow{font-family:var(--font-display);font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sec-title{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:18px;letter-spacing:.04em;text-transform:uppercase;font-weight:700}
+.sec-title .n{background:var(--fg);color:var(--bg);border-radius:999px;font-size:12px;min-width:22px;height:22px;display:grid;place-items:center;padding:0 6px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:9px;padding:9px 14px;border:1px solid var(--line);background:var(--surface);font-weight:600}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.primary:disabled{opacity:.45;cursor:not-allowed}
+.btn.danger{color:var(--red)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--surface-2);border:1px solid var(--line);white-space:nowrap}
+.chip.red{background:var(--red-soft);color:var(--red);border-color:transparent}
+.chip.amber{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+.chip.green{background:var(--green-soft);color:var(--green);border-color:transparent}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.dot.red{background:var(--red)}.dot.amber{background:var(--amber)}.dot.green{background:var(--green)}.dot.grey{background:var(--muted)}
+.plate{display:inline-flex;width:max-content;align-self:flex-start;border:2px solid var(--plate);border-radius:6px;overflow:hidden;font-family:var(--font-display);font-weight:700;line-height:1;vertical-align:middle}
+.plate b{background:var(--plate);color:var(--plate-fg);padding:4px 6px}
+.plate span{padding:4px 7px;font-variant-numeric:tabular-nums}
+.plate.lg{font-size:30px;border-width:3px}
+.plate.lg b{padding:8px 12px}.plate.lg span{padding:8px 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--fg);border-radius:12px;padding:12px 14px}
+.tile .v{font-family:var(--font-display);font-size:34px;font-weight:700;line-height:1}
+.tile .l{font-size:12.5px;color:var(--muted);margin-top:4px}
+.tile.red{border-top-color:var(--red)}.tile.amber{border-top-color:var(--amber)}.tile.green{border-top-color:var(--green)}
+.seg{display:flex;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;border-radius:7px;padding:8px;font-weight:600}
+.seg button.on{background:var(--surface);box-shadow:var(--shadow)}
+
+/* rows */
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-align:left;width:100%}
+.row:hover{border-color:var(--muted)}
+.row .body{flex:1;min-width:0}
+.row .t{font-weight:700}
+.row .t .meta{font-weight:500;color:var(--muted);font-size:13px}
+.row .s{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.row .s.alert{color:var(--red);font-weight:600}
+.row .chev{color:var(--muted)}
+.more{text-align:center;font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;padding:8px}
+
+/* hoy */
+.hoy-card{max-width:520px;margin:0 auto;width:100%}
+.moto-art{background:linear-gradient(160deg,#2b302a,#3a4038);border-radius:12px;height:190px;display:grid;place-items:center;color:#cfd6ca}
+.mech-btns{display:flex;flex-wrap:wrap;gap:8px}
+.mech-btn{border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:9px 14px;font-weight:700;display:inline-flex;gap:6px;align-items:center}
+.mech-btn:hover{border-color:var(--accent);color:var(--accent)}
+.dots{display:flex;justify-content:center;gap:6px}
+.dots i{width:7px;height:7px;border-radius:999px;background:var(--line)}
+.dots i.on{width:22px;background:var(--accent)}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;padding:0}
+
+/* board */
+.board-scroll{overflow-x:auto;padding-bottom:8px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:230px;gap:12px;align-items:start}
+.col{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.col-h{background:var(--plate);color:var(--plate-fg);border-radius:8px;padding:9px 10px;display:flex;justify-content:space-between;align-items:center;font-family:var(--font-display);font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:15px;gap:8px}
+.col-h .n{background:var(--accent);color:var(--accent-fg);border-radius:999px;font-size:12px;min-width:22px;height:20px;display:grid;place-items:center;padding:0 6px}
+.bcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--fg);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;text-align:left;width:100%}
+.bcard.red{border-left-color:var(--red)}.bcard.amber{border-left-color:var(--amber)}.bcard.green{border-left-color:var(--green)}
+.bcard .top-l{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bcard .m{font-weight:700;font-size:14px}
+.bcard .c{font-size:12.5px;color:var(--muted)}
+.bcard .chips{display:flex;flex-wrap:wrap;gap:4px}
+.empty{font-size:12.5px;color:var(--muted);padding:6px 4px}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,12,10,.45);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--surface);z-index:41;display:flex;flex-direction:column;box-shadow:-10px 0 30px rgba(0,0,0,.2);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-right:env(safe-area-inset-right,0px)}
+.dr-h{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+.dr-h .x{margin-left:auto;background:none;border:0;padding:4px;color:var(--muted)}
+.dr-b{flex:1;overflow-y:auto;padding:18px 20px 40px;display:flex;flex-direction:column;gap:16px}
+.status{border-radius:12px;padding:12px 14px;font-weight:700}
+.status.red{background:var(--red-soft);color:var(--red)}.status.amber{background:var(--amber-soft);color:var(--amber)}.status.green{background:var(--green-soft);color:var(--green)}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);position:relative}
+.steps::before{content:"";position:absolute;left:10%;right:10%;top:13px;height:2px;background:var(--line)}
+.step{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted);position:relative;font-weight:600}
+.step i{width:28px;height:28px;border-radius:50%;background:var(--surface-2);border:2px solid var(--line);display:grid;place-items:center;font-style:normal;font-size:12px}
+.step.done i{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.step.cur i{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.step.cur{color:var(--fg)}
+.acc{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.acc>button{width:100%;display:flex;align-items:center;gap:10px;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:13px 14px;font-weight:700;text-align:left}
+.acc>button:last-of-type{border-bottom:0}
+.acc>button .r{margin-left:auto;color:var(--muted);font-weight:500;font-size:13px;display:flex;gap:8px;align-items:center}
+.acc-body{padding:14px;background:var(--surface-2);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px;font-size:14px}
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;font-family:var(--font-display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right}
+.totals{background:var(--plate);color:var(--plate-fg);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:13px}
+.totals .big{font-family:var(--font-display);font-size:28px;font-weight:700}
+.timeline{display:flex;flex-direction:column;gap:12px;border-left:2px solid var(--line);margin-left:6px;padding-left:16px}
+.timeline div{position:relative}
+.timeline div::before{content:"";position:absolute;left:-22px;top:5px;width:10px;height:10px;border-radius:50%;background:var(--fg)}
+.timeline small{display:block;color:var(--muted);font-size:12px}
+.msg{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;max-width:85%}
+.msg.me{align-self:flex-end;background:var(--accent-soft);border-color:transparent}
+.msg small{display:block;color:var(--muted);font-size:11.5px}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.photo{aspect-ratio:4/3;max-width:100%;border-radius:8px;background:linear-gradient(150deg,#3b4239,#596356);color:#e6ebe2;font-size:11px;display:flex;align-items:flex-end;padding:6px}
+.inline-form{display:flex;gap:8px}
+.inline-form input{flex:1;min-width:0}
+
+/* forms */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.07em;font-size:13px;font-weight:600;color:var(--muted)}
+.field .hint{font-size:12px;color:var(--muted)}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+textarea{min-height:70px;resize:vertical}
+.capture{width:120px;height:96px;border:2px dashed var(--line);border-radius:10px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:600;font-size:13px;color:var(--muted)}
+.capture.ok{border-style:solid;border-color:var(--green);color:var(--green);background:var(--green-soft)}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 14px}
+.choice button b{display:block;font-family:var(--font-display);font-size:18px}
+.choice button span{font-size:12.5px;color:var(--muted)}
+.choice button.on{border:2px solid var(--accent);background:var(--accent-soft)}
+.missing{color:var(--red);font-size:13px}
+.new-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+.folio-band{background:linear-gradient(120deg,var(--plate) 60%,var(--accent));color:var(--plate-fg);border-radius:12px;padding:16px;display:flex;gap:16px;align-items:center;font-size:13px}
+.folio-band .plate{border-color:var(--plate-fg)}
+.folio-band .plate b{background:var(--plate-fg);color:var(--plate)}
+.folio-band .plate span{background:transparent;color:var(--plate-fg);letter-spacing:.1em}
+
+/* misc */
+.notif{position:fixed;top:64px;right:max(16px,env(safe-area-inset-right,0px));width:min(380px,calc(100% - 32px));max-height:75vh;overflow-y:auto;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.notif-h{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)}
+.notif-i{padding:11px 14px;border-bottom:1px solid var(--line);border-left:3px solid var(--red);font-size:13.5px;display:flex;gap:8px}
+.notif-i button.body{flex:1;background:none;border:0;padding:0;text-align:left}
+.notif-i small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--plate);color:var(--plate-fg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:60;max-width:calc(100% - 32px)}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:rgba(10,12,10,.5)}
+.modal .card{width:min(460px,100%);display:flex;flex-direction:column;gap:14px}
+.bar{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--fg)}
+.wkbar{display:flex;height:10px;border-radius:999px;overflow:hidden;min-width:120px}
+.wkbar .a{background:var(--accent)}.wkbar .b{background:var(--fg)}
+.mech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.cal-d{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:170px;display:flex;flex-direction:column;gap:6px}
+.cal-d.today{border:2px solid var(--accent)}
+.cal-d h3{font-size:16px}
+.ev{font-size:12px;border-radius:7px;padding:5px 7px;background:var(--surface-2);border-left:3px solid var(--fg);text-align:left;border-top:0;border-right:0;border-bottom:0;width:100%}
+.ev.green{border-left-color:var(--green)}.ev.amber{border-left-color:var(--amber)}.ev.red{border-left-color:var(--red)}
+.check{display:flex;gap:8px;align-items:center;font-size:13.5px}
+.check input{width:18px;height:18px;accent-color:var(--accent)}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* login */
+.login{min-height:100%;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));background:var(--side)}
+.login .card{width:min(400px,100%);padding:28px;display:flex;flex-direction:column;gap:16px}
+.login .brand{border:0;padding:0;color:var(--fg)}
+.login .brand-sub{color:var(--muted)}
+
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;inset:0 auto 0 0;width:260px;z-index:45;transform:translateX(-100%);transition:transform .2s;padding-top:env(safe-area-inset-top,0px)}
+  .side.open{transform:none}
+  .menu-btn{display:block}
+  .search{display:none}
+  .new-grid{grid-template-columns:minmax(0,1fr)}
+  .cal{grid-template-columns:minmax(0,1fr)}
+  .cal-d{min-height:0}
+}
+@media (max-width:560px){
+  .grid2,.choice{grid-template-columns:minmax(0,1fr)}
+  .demo-pill{display:none}
+  .bell span.lbl{display:none}
+  .top h1{font-size:21px}
+  .steps .step span{font-size:10.5px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="root"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+/* ===== Marca de la demo: cambiar aquí ===== */
+const BRAND = { name: 'Taller Demo', sub: 'Órdenes de servicio' };
+
+/* ===== utilidades ===== */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NOW = new Date();
+const dAgo = (d, h = 10, m = 0) => { const x = new Date(NOW); x.setDate(x.getDate() - d); x.setHours(h, m, 0, 0); return x; };
+const dAhead = (d, h = 10, m = 0) => dAgo(-d, h, m);
+const fDate = d => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+const fTime = d => d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+const fDT = d => fDate(d) + ' ' + fTime(d);
+const money = n => '$' + Math.round(n).toLocaleString('es-MX');
+const daysSince = d => Math.max(0, Math.floor((NOW - d) / 86400000));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+const IC = {
+  check:'M5 12l4 4 10-10', flag:'M5 21V4h11l-2 4 2 4H5', grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  clock:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2', cal:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  truck:'M2 7h12v9H2zM14 10h4l3 3v3h-7M6 19a1.6 1.6 0 1 0 0-.1M17 19a1.6 1.6 0 1 0 0-.1', plus:'M12 5v14M5 12h14',
+  list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', id:'M3 5h18v14H3zM7 15c0-2 4-2 4 0M9 11a1.5 1.5 0 1 0 0-.1M14 10h4M14 14h3',
+  box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', archive:'M3 4h18v4H3zM5 8v12h14V8M10 12h4',
+  wrench:'M14.5 5.5a4 4 0 0 0 5 5L10 20a2.1 2.1 0 0 1-3-3l9.5-9.5a4 4 0 0 0-2-2z', bolt:'M13 2L4 14h7l-1 8 9-12h-7z',
+  chart:'M4 20V10M10 20V4M16 20v-7M22 20H2', users:'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5.5',
+  bell:'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4', menu:'M4 6h16M4 12h16M4 18h16', x:'M6 6l12 12M18 6L6 18',
+  chev:'M9 6l6 6-6 6', cam:'M4 8h4l2-3h4l2 3h4v11H4zM12 17a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z', video:'M3 7h12v10H3zM15 10l6-3v10l-6-3',
+  phone:'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2', chat:'M4 5h16v11H9l-5 4z',
+  doc:'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6', gear:'M12 15a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM19 12l2-1-1-3-2 .3-1.3-1.3L17 5l-3-1-1 2h-2L10 4 7 5l.3 2L6 8.3 4 8l-1 3 2 1v0l-2 1 1 3 2-.3L7.3 17 7 19l3 1 1-2h2l1 2 3-1-.3-2 1.3-1.3 2 .3 1-3z',
+  tag:'M3 12V4h8l10 10-8 8zM7.5 8a.5.5 0 1 0 0-.1'
+};
+const ico = (k, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
+const MOTO_SVG = `<svg width="190" height="110" viewBox="0 0 200 110" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="42" cy="78" r="24"/><circle cx="160" cy="78" r="24"/><path d="M42 78l34-34h44l14 16h-40l-18 18M120 44l14-14h14M134 60l26 18M94 60l-10-22h-22"/><path d="M100 44c6-12 26-14 36-4" stroke-width="7"/></svg>`;
+
+/* ===== datos de ejemplo (todo inventado) ===== */
+const MECS = [
+  { ini:'LR', name:'Luis Ramírez', horas:'8d 4h', prom:'2d 6h' },
+  { ini:'AT', name:'Ana Torres', horas:'6d 19h', prom:'1d 22h' },
+  { ini:'DM', name:'Diego Morales', horas:'5d 2h', prom:'2d 1h' }
+];
+const mecName = ini => (MECS.find(m => m.ini === ini) || {}).name || ini;
+
+const CLI = [
+  ['Roberto Salinas','55 5102 3381'],['Fernanda Ruiz','55 5218 9043'],['Héctor Navarro','33 3120 4477'],['Paola Méndez','55 5390 1265'],
+  ['Andrés Vega','81 8155 0732'],['Lucía Herrera','55 5471 8820'],['Jorge Castillo','55 5634 2219'],['Daniela Ortiz','22 2290 6614'],
+  ['Miguel Ángel Reyes','55 5702 5538'],['Sofía Delgado','55 5815 3307'],['Ricardo Fuentes','33 3341 7790'],['Valeria Campos','55 5926 4451'],
+  ['Emilio Paredes','55 5047 1186'],['Carmen Ibarra','44 4218 3302'],['Tomás Aguirre','55 5129 7745'],['Gabriela Rosas','55 5263 0981'],
+  ['Iván Cordero','55 5388 6620'],['Natalia Pineda','55 5441 2093'],['Óscar Villalobos','81 8290 1147'],['Mariana Soto','55 5512 7736']
+].map(([name, tel], i) => ({ id:i, name, tel, mail: name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ /g,'.') + '@ejemplo.mx', dir:['Col. Del Valle, CDMX','Col. Roma Norte, CDMX','Zapopan, Jal.','Col. Narvarte, CDMX','San Pedro Garza García, NL','Coyoacán, CDMX'][i % 6] }));
+
+const PAQ = {
+  p1:{ name:'Servicio 1,000 km (primer servicio)', lines:[['DEMO-ACE-1040','Aceite sintético 10W-40 (litro)',3,260,0],['DEMO-FAC-01','Filtro de aceite',1,240,0],['DEMO-MO-01','Mano de obra primer servicio',1,0,950]] },
+  p2:{ name:'Servicio 6,000 km', lines:[['DEMO-ACE-1040','Aceite sintético 10W-40 (litro)',4,260,0],['DEMO-FAC-01','Filtro de aceite',1,240,0],['DEMO-FAI-02','Filtro de aire',1,680,0],['DEMO-BUJ-03','Bujía',4,210,0],['DEMO-MO-02','Mano de obra servicio 6,000 km',1,0,1650]] },
+  p3:{ name:'Cambio de kit de arrastre', lines:[['DEMO-KIT-520','Kit de arrastre (cadena y sprockets)',1,4200,0],['DEMO-MO-03','Mano de obra cambio de kit',1,0,900]] },
+  p4:{ name:'Frenos delanteros', lines:[['DEMO-BAL-F','Juego de balatas delanteras',1,1150,0],['DEMO-LIQ-4','Líquido de frenos DOT 4',1,220,0],['DEMO-MO-04','Mano de obra frenos',1,0,700]] },
+  p5:{ name:'Activación de moto nueva', lines:[['DEMO-PDI','Checklist de entrega y activación',1,0,1200]] },
+  p6:{ name:'Diagnóstico eléctrico', lines:[['DEMO-DIAG','Diagnóstico con escáner',1,0,850],['DEMO-REG-01','Regulador de voltaje',1,2350,0],['DEMO-MO-06','Mano de obra eléctrica',1,0,600]] }
+};
+const TIPOS = ['S.Preventivo','S.Correctivo','Garantía','Reclamo','Accesorios','Activación'];
+const MODELOS = ['Ninja 400','Ninja 500','Ninja 650','Ninja ZX-6R','Ninja ZX-10R','Ninja 1000SX','Z500','Z650','Z900','Z900RS','Z H2','Versys 650','Versys 1000','Versys-X 300','KLR 650','KLX 230','Vulcan S','Eliminator 500','W800'];
+const ACT_CHECK = ['Niveles de aceite y refrigerante','Torque de tornillería','Presión de llantas','Batería cargada y conectada','Luces y claxon','Prueba de manejo','Entrega de manual y llaves'];
+
+const S = {
+  logged:false, view:'hoy', open:null, sec:null, hoyIdx:0, tallerTab:'banderas', q:'', clientFilter:null,
+  notifOpen:false, menuOpen:false, modal:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
+};
+
+function lineTotal(l){ return l.cant * l.precio + l.mo; }
+function sub(o){ return o.lines.reduce((a, l) => a + lineTotal(l), 0); }
+
+function mk(folio, pre, modelo, ci, tipo, etapa, mec, bay, dias, sinC, km, serie, color, paq, opts = {}){
+  const ingreso = dAgo(dias, 9 + folio % 6, folio % 2 ? 15 : 40);
+  const o = {
+    folio, pre, modelo, ci, tipo, etapa, mec, bay, ingreso, ultContacto: dAgo(sinC, 12, 30), km, serie, color,
+    placa: opts.placa || ('DEM-' + (folio % 900 + 100)), comb: opts.comb || '1/2',
+    servicio: opts.servicio || PAQ[paq].name, nota: opts.nota || 'Sin observaciones',
+    lines: PAQ[paq].lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock', pedido:null })),
+    msgs: opts.msgs || [], fotos: opts.fotos ?? 5, bit: [], entregada: opts.entregada || null, archivada: opts.archivada || null,
+    check: tipo === 'Activación' ? ACT_CHECK.map((_, i) => i < (opts.checkDone || 0)) : null, horas: opts.horas || '0m'
+  };
+  o.bit.push({ t: ingreso, who:'ML', txt:'Recepción de moto · video en condición de llegada con sello de tiempo' });
+  o.bit.push({ t: new Date(+ingreso + 60000), who:'ML', txt:'Anotación de recepción: ' + o.nota });
+  o.bit.push({ t: new Date(+ingreso + 120000), who:'ML', txt:`Cargó el paquete “${PAQ[paq].name}” · ${o.lines.length} líneas` });
+  if (mec) o.bit.push({ t: new Date(+ingreso + 3 * 3600000), who:'ML', txt:'Asignó la moto a ' + mecName(mec) });
+  if (['taller','autorizar','refacciones','lavado','lista','entregada','archivada'].includes(etapa)) o.bit.push({ t: new Date(+ingreso + 4 * 3600000), who: mec || 'ML', txt:'Subió a ' + (bay === 'express' ? 'Taller express' : 'Taller principal') + ' · 4 fotos en plancha' });
+  S.orders.push(o); return o;
+}
+const code = o => o.pre + o.folio;
+
+(function seed(){
+  mk(30112,'KW','Ninja 400',0,'S.Correctivo','recepcion',null,null,1,0,8200,'JKAEX8A19PDA30112','Verde','p4',{ nota:'Cliente reporta ruido al frenar. Deja casco en el baúl.' });
+  mk(30113,'KW','Z900',1,'S.Preventivo','recepcion',null,null,0,0,6100,'JKAZR2A15NA003113','Negro','p2');
+  mk(30109,'KW','Versys 650',2,'S.Correctivo','recepcion',null,null,3,3,21400,'JKALEEE19MDA09109','Gris','p6',{ nota:'No enciende en frío. Batería cambiada hace 2 meses.' });
+  mk(30104,'KW','Ninja ZX-6R',3,'S.Correctivo','taller','LR','principal',6,2,15300,'JKBZXJ636PA004104','Verde','p3',{ horas:'1d 6h', msgs:[{who:'LR',t:dAgo(2,16,10),txt:'Cadena con eslabones trabados, se cambia kit completo.'},{who:'ML',t:dAgo(2,16,40),txt:'Cliente autorizó por teléfono.'}] });
+  mk(30101,'KW','KLR 650',4,'Garantía','taller','AT','express',8,4,3100,'JKAKLEE1XPDA01101','Arena','p6',{ horas:'2d 1h' });
+  mk(30098,'KW','Z650',5,'S.Preventivo','taller','DM','principal',9,1,12000,'JKAERCE14PDA98098','Blanco','p2',{ horas:'1d 2h' });
+  const r = mk(30096,'KW','Vulcan S',6,'S.Correctivo','refacciones','LR','principal',14,6,18700,'JKAENVF1XMA096096','Negro','p4',{ horas:'7h', nota:'Balatas al límite, disco delantero rayado.' });
+  r.lines[0].estado = 'Ordenada'; r.lines[0].pedido = { t:dAgo(10,13,5), who:'Partes', nota:'Guía de paquetería DEMO-0001 · llega martes' };
+  r.lines.push({ sku:'DEMO-DIS-F', desc:'Disco de freno delantero', cant:1, precio:3900, mo:0, estado:'Ordenada', pedido:{ t:dAgo(10,13,8), who:'Partes', nota:'Sin fecha confirmada por proveedor' } });
+  mk(30107,'KW','Ninja ZX-10R',7,'S.Correctivo','autorizar','AT','principal',4,1,9800,'JKAZXCF19PA007107','Verde','p3',{ horas:'5h' });
+  mk(30099,'KW','Versys 1000',8,'Reclamo','lavado','DM','principal',7,3,26500,'JKALCET18NA099099','Azul','p4',{ horas:'9h' });
+  mk(30094,'KW','Eliminator 500',9,'S.Preventivo','lavado','LR','express',10,5,1000,'JKAELKA16RA094094','Negro','p1',{ horas:'3h' });
+  mk(30092,'KW','Z H2',10,'Garantía','lista','AT','principal',11,4,7400,'JKAZRT24XNA092092','Gris','p6',{ horas:'1d 4h' });
+  mk(30097,'KW','Ninja 650',11,'S.Preventivo','lista','DM','express',5,0,6050,'JKAEXEE17PA097097','Verde','p2',{ horas:'6h' });
+  mk(30110,'ACT','Ninja 500',12,'Activación','taller','DM','express',2,1,3,'JKAEXKA11RA110110','Verde','p5',{ checkDone:3, horas:'2h' });
+  mk(30103,'ACT','KLX 230',13,'Activación','lista','AT','express',3,0,5,'JKALXJA18RA103103','Verde','p5',{ checkDone:7, horas:'3h' });
+  mk(30088,'KW','W800',14,'S.Preventivo','entregada','LR','principal',16,2,11200,'JKAEJKF17MA088088','Negro','p2',{ entregada:dAgo(2,17,20), horas:'7h' });
+  mk(30085,'KW','Z500',15,'Accesorios','entregada','DM','express',13,3,2300,'JKAERKA13RA085085','Gris','p1',{ entregada:dAgo(5,13,0), horas:'2h', servicio:'Instalación de defensas y parrilla' });
+  mk(30080,'KW','Ninja 1000SX',16,'S.Correctivo','entregada','AT','principal',18,4,33800,'JKAZXT14XPA080080','Gris','p3',{ entregada:dAgo(6,12,10), horas:'1d 1h' });
+  mk(30051,'KW','Versys-X 300',17,'S.Preventivo','archivada','LR','principal',48,30,9000,'JKALEJF1XNA051051','Naranja','p2',{ entregada:dAgo(40,12,9), archivada:dAgo(10,13,0), horas:'6h' });
+  mk(30047,'KW','Z900RS',18,'Garantía','archivada','AT','principal',52,35,4100,'JKAZRCJ18PA047047','Café','p6',{ entregada:dAgo(44,18,3), archivada:dAgo(14,18,3), horas:'8h' });
+  mk(30040,'ACT','Ninja 400',19,'Activación','archivada','DM','express',60,40,4,'JKAEXKA10PA040040','Verde','p5',{ entregada:dAgo(58,11,30), archivada:dAgo(28,11,30), checkDone:7, horas:'3h' });
+  S.citas = [
+    { id:1, ci:17, modelo:'Z650', fecha:dAhead(0,9,0), tipo:'Recolección a domicilio', estado:'En agencia · check-in' },
+    { id:2, ci:18, modelo:'Versys 650', fecha:dAhead(1,11,0), tipo:'Recolección a domicilio', estado:'Por recoger' },
+    { id:3, ci:19, modelo:'Ninja 650', fecha:dAhead(2,13,0), tipo:'Cita en taller', estado:'Confirmada' }
+  ];
+  const n = (d, h, m, o, txt, who = 'ML') => S.notifs.push({ t:dAgo(d, h, m), folio:o, txt, who });
+  n(0,9,12,30113,'Z900 de Fernanda Ruiz en recepción, falta asignar mecánico');
+  n(0,8,0,30109,'Versys 650 de Héctor Navarro: 3 días sin contacto con el cliente. Mándale un avance y regístralo en la orden.','SYS');
+  n(1,17,40,30112,'Ninja 400 de Roberto Salinas en recepción, falta asignar mecánico');
+  n(1,16,5,30092,'Z H2 de Ricardo Fuentes lista para entrega. Avisa al cliente.','AT');
+  n(1,12,30,30107,'Cotización de Ninja ZX-10R enviada al cliente, esperando autorización','AT');
+  n(2,10,15,30096,'Vulcan S de Jorge Castillo lleva 10 días esperando refacciones','SYS');
+  n(2,9,0,30101,'KLR 650 de Andrés Vega: 4 días sin contacto con el cliente.','SYS');
+})();
+
+const getO = f => S.orders.find(o => o.folio === +f);
+const cli = o => CLI[o.ci];
+const ACTIVE = ['recepcion','taller','autorizar','refacciones','lavado','lista'];
+const active = () => S.orders.filter(o => ACTIVE.includes(o.etapa));
+const pendientes = () => S.orders.filter(o => o.etapa === 'recepcion' && !o.mec);
+const conPedidos = () => active().filter(o => o.lines.some(l => l.estado === 'Ordenada'));
+
+const ETAPA = { recepcion:'Recepción', taller:'En taller', autorizar:'Por autorizar (cliente)', refacciones:'Esperando refacciones', lavado:'Pendiente de lavado', lista:'Lista para entrega', entregada:'Entregada', archivada:'Archivada' };
+const STEP_I = { recepcion:0, taller:1, autorizar:1, refacciones:2, lavado:3, lista:4, entregada:5, archivada:5 };
+function flag(o){
+  if (['refacciones','autorizar'].includes(o.etapa)) return 'amber';
+  if (['lavado','lista'].includes(o.etapa)) return 'green';
+  if (['entregada','archivada'].includes(o.etapa)) return 'grey';
+  return 'red';
+}
+const flagName = { red:'Roja', amber:'Amarilla', green:'Verde', grey:'Cerrada' };
+
+function addBit(o, txt, who = 'ML'){ o.bit.push({ t:new Date(), who, txt }); }
+function notify(o, txt, who = 'ML'){ S.notifs.unshift({ t:new Date(), folio:o.folio, txt, who }); }
+let toastT;
+function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 2600); }
+
+/* ===== componentes ===== */
+const plate = (o, cls = '') => `<span class="plate ${cls}"><b>${o.pre}</b><span>${o.folio}</span></span>`;
+function mecChip(o){ return o.mec ? `<span class="chip">${ico('wrench','ico')}${o.mec}</span>` : `<span class="chip red">Sin mecánico</span>`; }
+function contactWarn(o){ const d = daysSince(o.ultContacto); return d >= 3 && ACTIVE.includes(o.etapa) ? `<span class="chip amber">${ico('phone')}${d} días sin contacto</span>` : ''; }
+function rowSub(o){
+  if (o.etapa === 'recepcion' && !o.mec) return `<span class="s alert">Sin mecánico, nadie la ha tomado</span>`;
+  if (o.etapa === 'refacciones') return `<span class="s alert">${daysSince(o.lines.find(l => l.pedido)?.pedido.t || o.ingreso)} días esperando refacciones</span>`;
+  if (o.etapa === 'lista') return `<span class="s">Lista, falta registrar la entrega</span>`;
+  if (o.etapa === 'lavado') return `<span class="s">En lavado final, el taller ya terminó</span>`;
+  if (o.etapa === 'autorizar') return `<span class="s">Cotización enviada, esperando que el cliente autorice</span>`;
+  return `<span class="s">${ETAPA[o.etapa]} · ${mecName(o.mec)} · ${o.tipo}</span>`;
+}
+function orderRow(o, detailed = false){
+  const c = cli(o);
+  const s = detailed
+    ? `<span class="s">${ETAPA[o.etapa]}${o.mec ? ' · ' + o.mec : ''} · ${o.tipo} · entró ${fDate(o.ingreso)} · ${daysSince(o.ingreso)} días · serie ${esc(o.serie.slice(-8))} · ${o.km.toLocaleString('es-MX')} km · ${money(sub(o) * 1.16)}</span>`
+    : rowSub(o);
+  return `<button class="row" data-act="open" data-f="${o.folio}"><span class="dot ${flag(o)}"></span><span class="body"><span class="t">${esc(o.modelo)} <span class="meta">· ${code(o)} · ${esc(c.name)}</span></span><br>${s}</span><span class="chev">${ico('chev')}</span></button>`;
+}
+function boardCard(o){
+  const d = daysSince(o.ingreso);
+  return `<button class="bcard ${flag(o)}" data-act="open" data-f="${o.folio}">
+    <span class="top-l">${plate(o)}<span class="chip ${d > 7 ? 'red' : ''}">${d} días</span></span>
+    <span class="m">${esc(o.modelo)}</span><span class="c">${esc(cli(o).name)}</span>
+    <span class="chips"><span class="chip">${o.tipo}</span>${mecChip(o)}</span>
+    ${contactWarn(o) ? `<span class="chips">${contactWarn(o)}</span>` : ''}
+  </button>`;
+}
+
+/* ===== vistas ===== */
+const NAV = [
+  ['hoy','Hoy','check'],['taller','Taller','flag'],['tablero','Tablero','grid'],['asignar','Por asignar','clock'],['calendario','Calendario','cal'],
+  ['citas','Citas y recolecciones','truck'],['nueva','Nueva orden','plus'],['ordenes','Órdenes','list'],['clientes','Clientes','id'],
+  ['refacciones','Pendientes de refacciones','box'],['archivados','Archivados','archive'],['mecanicos','Mecánicos','wrench'],
+  ['activaciones','Activaciones','bolt'],['reportes','Reportes','chart'],['usuarios','Usuarios','users']
+];
+const TITLES = { hoy:'Hoy', taller:'Taller', tablero:'Tablero', asignar:'Por asignar', calendario:'Calendario', citas:'Citas y recolecciones', nueva:'Nueva orden de servicio', ordenes:'Todas las órdenes', clientes:'Clientes', refacciones:'Pendientes de refacciones', archivados:'Archivados', mecanicos:'Carga por mecánico', activaciones:'Activaciones de motos nuevas', reportes:'Reportes del taller', usuarios:'Usuarios y permisos' };
+function badge(k){
+  if (k === 'hoy' || k === 'asignar') return pendientes().length;
+  if (k === 'refacciones') return conPedidos().length;
+  return 0;
+}
+
+const V = {};
+V.hoy = () => {
+  const p = pendientes();
+  if (!p.length) return `<div class="wrap narrow"><div><h2 style="font-size:34px">Hoy, ${S.user.first}</h2><div class="eyebrow">Todo asignado</div></div><div class="card pad">No hay motos pendientes de asignar. Revisa el <button class="link" data-act="nav" data-v="tablero">Tablero</button> para ver el avance del taller.</div></div>`;
+  if (S.hoyIdx >= p.length) S.hoyIdx = 0;
+  const o = p[S.hoyIdx];
+  return `<div class="wrap narrow"><div><h2 style="font-size:34px">Hoy, ${S.user.first}</h2><div class="eyebrow">Pendiente ${S.hoyIdx + 1} de ${p.length}</div></div>
+  <div class="card pad hoy-card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="moto-art">${MOTO_SVG}</div>
+    <div><span class="chip amber">${ico('clock')}Sin mecánico</span></div>
+    <div><h2 style="font-size:28px">${esc(o.modelo)}</h2><div class="muted small">${code(o)} · ${esc(cli(o).name)} · ${daysSince(o.ingreso)} días en el taller</div></div>
+    <div>Elige quién la trabaja. Al mecánico le llega la notificación al instante.</div>
+    <div class="mech-btns">${MECS.map(m => `<button class="mech-btn" data-act="assign" data-f="${o.folio}" data-m="${m.ini}">${ico('wrench')}${m.name} (${m.ini})</button>`).join('')}</div>
+    <button class="row" style="border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 2px 0;box-shadow:none" data-act="open" data-f="${o.folio}"><span class="body">Detalles de la orden</span><span class="chev">${ico('chev')}</span></button>
+  </div>
+  <div class="dots">${p.map((_, i) => `<i class="${i === S.hoyIdx ? 'on' : ''}"></i>`).join('')}</div>
+  <div style="text-align:center"><button class="link" data-act="skip">Saltar por ahora →</button></div></div>`;
+};
+
+V.taller = () => {
+  const a = active();
+  const enTrabajo = a.filter(o => ['recepcion','taller'].includes(o.etapa)).length;
+  const det = a.filter(o => ['refacciones','autorizar'].includes(o.etapa)).length;
+  const porEnt = a.filter(o => ['lavado','lista'].includes(o.etapa)).length;
+  const today = cap(NOW.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' }));
+  const tabs = `<div class="seg">${[['banderas','Banderas'],['columnas','Columnas'],['lista','Lista']].map(([k, t]) => `<button class="${S.tallerTab === k ? 'on' : ''}" data-act="ttab" data-k="${k}">${t}</button>`).join('')}</div>`;
+  const head = `<div class="eyebrow">${today} · ${a.length} motos activas</div>
+    <div class="tiles"><div class="tile red"><div class="v num">${enTrabajo}</div><div class="l">En trabajo</div></div><div class="tile amber"><div class="v num">${det}</div><div class="l">Detenidas</div></div><div class="tile green"><div class="v num">${porEnt}</div><div class="l">Por entregar</div></div></div>${tabs}`;
+  if (S.tallerTab === 'columnas') return `<div class="wrap wide">${head}${board()}</div>`;
+  if (S.tallerTab === 'lista') return `<div class="wrap">${head}<div class="rows">${a.map(o => orderRow(o, true)).join('')}</div></div>`;
+  const yellow = a.filter(o => flag(o) === 'amber'), red = a.filter(o => flag(o) === 'red'), green = a.filter(o => flag(o) === 'green');
+  const redSorted = [...red].sort((x, y) => (x.mec ? 1 : 0) - (y.mec ? 1 : 0));
+  const grp = (title, dotc, list, max) => `<div class="sec-title"><span class="dot ${dotc}"></span>${title}<span class="n">${list.length}</span></div>
+    <div class="rows">${list.slice(0, max).map(o => orderRow(o)).join('')}${list.length > max ? `<button class="more" data-act="ttab" data-k="lista">+ ${list.length - max} más</button>` : ''}</div>`;
+  return `<div class="wrap narrow">${head}${grp('Amarillas · detenidas','amber',yellow,5)}${grp('Rojas · en trabajo','red',redSorted,5)}${grp('Verdes · por entregar','green',green,5)}</div>`;
+};
+
+function board(){
+  const a = active();
+  const cols = [
+    ['Moto concierge', null],
+    ['Recepción', o => o.etapa === 'recepcion'],
+    ['Taller principal', o => o.etapa === 'taller' && o.bay === 'principal'],
+    ['Taller express', o => o.etapa === 'taller' && o.bay === 'express'],
+    ['Por autorizar (cliente)', o => o.etapa === 'autorizar'],
+    ['Esperando refacciones', o => o.etapa === 'refacciones'],
+    ['Pendiente de lavado', o => o.etapa === 'lavado'],
+    ['Lista para entrega', o => o.etapa === 'lista'],
+    ['Entregada', o => o.etapa === 'entregada']
+  ];
+  return `<div class="board-scroll"><div class="board">${cols.map(([t, f]) => {
+    if (!f) return `<div class="col"><div class="col-h">${t}<span class="n">${S.citas.length}</span></div>${S.citas.map(c => `<button class="bcard" data-act="nav" data-v="citas"><span class="c">${fDT(c.fecha)}</span><span class="m">${esc(c.modelo)}</span><span class="c">${esc(CLI[c.ci].name)}</span><span class="chips"><span class="chip amber">${c.estado}</span></span></button>`).join('') || '<div class="empty">Sin citas.</div>'}</div>`;
+    const list = S.orders.filter(f);
+    return `<div class="col"><div class="col-h">${t}<span class="n">${list.length}</span></div>${list.map(boardCard).join('') || '<div class="empty">Sin motos en esta etapa.</div>'}</div>`;
+  }).join('')}</div></div>`;
+}
+
+V.tablero = () => {
+  const a = active();
+  const cnt = f => a.filter(f).length;
+  const prom = Math.round(a.reduce((s, o) => s + daysSince(o.ingreso), 0) / Math.max(1, a.length));
+  const t = [[a.length,'Órdenes activas',''],[cnt(o => o.etapa === 'taller' && o.bay === 'principal'),'Taller principal','red'],[cnt(o => o.etapa === 'taller' && o.bay === 'express'),'Taller express','red'],[cnt(o => o.etapa === 'autorizar'),'Por autorizar (cliente)','amber'],[cnt(o => o.etapa === 'refacciones'),'Esperando refacciones','amber'],[cnt(o => o.etapa === 'lavado'),'Pendiente de lavado','green'],[cnt(o => o.etapa === 'lista'),'Lista para entrega','green'],[prom + ' días','Promedio en taller','']];
+  return `<div class="wrap wide"><div class="tiles">${t.map(([v, l, c]) => `<div class="tile ${c}"><div class="v num">${v}</div><div class="l">${l}</div></div>`).join('')}</div>${board()}</div>`;
+};
+
+V.asignar = () => {
+  const p = pendientes();
+  return `<div class="wrap narrow"><p class="muted" style="margin:0">Motos recibidas que ningún mecánico ha tomado. Asigna desde aquí o desde la pantalla Hoy.</p>
+  ${p.length ? p.map(o => `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${plate(o)}<b>${esc(o.modelo)}</b><span class="muted small">${esc(cli(o).name)} · ${daysSince(o.ingreso)} días · ${o.tipo}</span><button class="btn sm" style="margin-left:auto" data-act="open" data-f="${o.folio}">Ver orden</button></div><div class="small muted">${esc(o.nota)}</div><div class="mech-btns">${MECS.map(m => `<button class="mech-btn" data-act="assign" data-f="${o.folio}" data-m="${m.ini}">${ico('wrench')}${m.name}</button>`).join('')}</div></div>`).join('') : '<div class="card pad">Todas las motos tienen mecánico asignado.</div>'}</div>`;
+};
+
+V.calendario = () => {
+  const start = new Date(NOW); const wd = (start.getDay() + 6) % 7; start.setDate(start.getDate() - wd); start.setHours(0,0,0,0);
+  const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+  const same = (a, b) => a.toDateString() === b.toDateString();
+  const ev = d => {
+    const out = [];
+    S.citas.filter(c => same(c.fecha, d)).forEach(c => out.push(`<button class="ev amber" data-act="nav" data-v="citas"><b>${fTime(c.fecha)}</b> ${c.tipo === 'Cita en taller' ? 'Cita' : 'Recolección'} · ${esc(c.modelo)}</button>`));
+    S.orders.filter(o => same(o.ingreso, d)).forEach(o => out.push(`<button class="ev red" data-act="open" data-f="${o.folio}"><b>${fTime(o.ingreso)}</b> Recepción · ${esc(o.modelo)}</button>`));
+    S.orders.filter(o => o.entregada && same(o.entregada, d)).forEach(o => out.push(`<button class="ev" data-act="open" data-f="${o.folio}"><b>${fTime(o.entregada)}</b> Entregada · ${esc(o.modelo)}</button>`));
+    S.orders.filter(o => o.etapa === 'lista').forEach((o, i) => { const p = new Date(NOW); p.setDate(p.getDate() + i); if (same(p, d)) out.push(`<button class="ev green" data-act="open" data-f="${o.folio}"><b>${18 - i}:00</b> Entrega prometida · ${esc(o.modelo)}</button>`); });
+    return out.join('') || '<span class="empty">Sin eventos</span>';
+  };
+  return `<div class="wrap wide"><div class="legend"><span><i style="background:var(--amber)"></i>Citas y recolecciones</span><span><i style="background:var(--red)"></i>Recepciones</span><span><i style="background:var(--green)"></i>Entregas prometidas</span><span><i style="background:var(--fg)"></i>Entregadas</span></div>
+  <div class="cal">${days.map(d => `<div class="cal-d ${same(d, NOW) ? 'today' : ''}"><h3>${cap(d.toLocaleDateString('es-MX', { weekday:'short' }))} ${d.getDate()}</h3>${ev(d)}</div>`).join('')}</div></div>`;
+};
+
+V.citas = () => `<div class="wrap narrow"><p class="muted" style="margin:0">Servicio de recolección a domicilio y citas agendadas. Al llegar la moto, se convierte en orden con un clic.</p>
+  <div class="rows">${S.citas.map(c => `<div class="card pad" style="display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">${esc(c.modelo)}</b><span class="muted small">${esc(CLI[c.ci].name)} · ${esc(CLI[c.ci].tel)}</span><span class="chip amber" style="margin-left:auto">${c.estado}</span></div>
+  <div class="small">${ico('cal')} ${cap(c.fecha.toLocaleDateString('es-MX', { weekday:'long', day:'numeric', month:'long' }))}, ${fTime(c.fecha)} · ${c.tipo} · ${esc(CLI[c.ci].dir)}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${c.estado === 'Por recoger' ? `<button class="btn sm" data-act="recoger" data-id="${c.id}">${ico('truck')}Marcar recogida</button>` : ''}<button class="btn sm primary" data-act="convertir" data-id="${c.id}">${ico('plus')}Convertir en orden</button></div></div>`).join('') || '<div class="card pad">Sin citas pendientes.</div>'}</div></div>`;
+
+V.ordenes = () => {
+  let list = S.orders.filter(o => o.etapa !== 'archivada').sort((a, b) => b.folio - a.folio);
+  const q = S.q.trim().toLowerCase();
+  if (q) list = list.filter(o => (code(o) + ' ' + o.modelo + ' ' + cli(o).name + ' ' + o.serie).toLowerCase().includes(q));
+  if (S.clientFilter != null) list = list.filter(o => o.ci === S.clientFilter);
+  const filt = q ? `Resultados para “${esc(S.q)}” · ${list.length}` : S.clientFilter != null ? `Órdenes de ${esc(CLI[S.clientFilter].name)} · <button class="link" data-act="clearcf">ver todas</button>` : `${list.length} órdenes`;
+  return `<div class="wrap"><div class="eyebrow">${filt}</div><div class="rows">${list.map(o => orderRow(o, true)).join('') || '<div class="card pad">Sin resultados.</div>'}</div></div>`;
+};
+
+V.clientes = () => {
+  const rows = CLI.map(c => { const os = S.orders.filter(o => o.ci === c.id); const last = os.sort((a, b) => b.ingreso - a.ingreso)[0]; return { c, n: os.length, last, motos:[...new Set(os.map(o => o.modelo))].join(', ') }; }).filter(r => r.n);
+  return `<div class="wrap"><div class="card"><div class="tbl-wrap"><table><thead><tr><th>Cliente</th><th>Teléfono</th><th>Moto(s)</th><th class="r">Visitas</th><th>Última visita</th><th></th></tr></thead><tbody>
+  ${rows.map(r => `<tr><td><b>${esc(r.c.name)}</b><br><span class="muted small">${esc(r.c.mail)}</span></td><td class="num">${esc(r.c.tel)}</td><td>${esc(r.motos)}</td><td class="r num">${r.n}</td><td>${fDate(r.last.ingreso)}</td><td><button class="btn sm" data-act="cf" data-id="${r.c.id}">Ver órdenes</button></td></tr>`).join('')}
+  </tbody></table></div></div></div>`;
+};
+
+V.refacciones = () => {
+  const list = conPedidos();
+  return `<div class="wrap"><p class="muted" style="margin:0">Piezas marcadas como <b>Ordenada</b>, agrupadas por moto. Cuando la pieza llega, Partes la pasa a “En stock” y desaparece de esta lista.</p>
+  ${list.map(o => { const ped = o.lines.filter(l => l.estado === 'Ordenada'); return `<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${plate(o)}<b>${esc(o.modelo)} · ${esc(cli(o).name)}</b><span class="chip amber" style="margin-left:auto">${ped.length} piezas en pedido</span></div>
+  ${ped.map(l => `<div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:4px"><div style="display:flex;gap:8px;align-items:center"><b>${esc(l.desc.toUpperCase())}</b><span class="muted small">× ${l.cant}</span><button class="btn sm" style="margin-left:auto" data-act="llego" data-f="${o.folio}" data-sku="${esc(l.sku)}">${ico('check')}Llegó, pasar a stock</button></div>
+  <span class="small" style="color:var(--amber)">Ordenada el ${fDT(l.pedido.t)} · ${l.pedido.who}</span><span class="small muted">${esc(l.pedido.nota)}</span></div>`).join('')}</div>`; }).join('') || '<div class="card pad">No hay refacciones pendientes.</div>'}</div>`;
+};
+
+V.archivados = () => `<div class="wrap narrow"><p class="muted" style="margin:0">Las entregas se archivan solas a los 30 días, o cuando el asesor las mueve. Cada visita de una moto es un folio nuevo y aquí queda el historial completo.</p>
+  <div class="rows">${S.orders.filter(o => o.etapa === 'archivada').map(o => `<button class="row" data-act="open" data-f="${o.folio}"><span class="dot grey"></span><span class="body"><span class="t">${esc(o.modelo)} <span class="meta">· ${code(o)} · ${esc(cli(o).name)}</span></span><br><span class="s">entregada ${fDT(o.entregada)} · archivada ${daysSince(o.entregada) - daysSince(o.archivada) >= 30 ? 'automática (30 días)' : fDT(o.archivada)}</span></span><span class="chev">${ico('chev')}</span></button>`).join('')}</div></div>`;
+
+V.mecanicos = () => `<div class="wrap"><div class="mech-grid">${MECS.map(m => { const act = active().filter(o => o.mec === m.ini); const done = S.orders.filter(o => o.mec === m.ini && ['entregada','archivada'].includes(o.etapa)).length; return `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:22px">${m.name} <span class="muted" style="font-size:14px">(${m.ini})</span></h2><div class="bar"><i style="width:${Math.min(100, act.length * 25)}%"></i></div><div class="small"><b>${act.length}</b> activas · <b>${done}</b> terminadas · <b>${m.horas}</b> de trabajo registrado</div>
+  <div style="display:flex;flex-direction:column;gap:4px">${act.map(o => `<button class="row" style="padding:6px 8px;border-radius:8px" data-act="open" data-f="${o.folio}"><span class="body small"><b>${code(o)}</b> · ${esc(o.modelo)}</span><span class="small" style="color:var(--red)">${daysSince(o.ingreso)}d</span></button>`).join('') || '<span class="empty">Sin motos activas.</span>'}</div></div>`; }).join('')}</div></div>`;
+
+V.activaciones = () => {
+  const list = S.orders.filter(o => o.tipo === 'Activación' && o.etapa !== 'archivada');
+  return `<div class="wrap narrow"><p class="muted" style="margin:0">Motos nuevas que se preparan para entregar al cliente. Cada punto del checklist queda registrado con quién lo hizo.</p>
+  ${list.map(o => { const done = o.check.filter(Boolean).length; return `<div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${plate(o)}<b>${esc(o.modelo)}</b><span class="muted small">${esc(cli(o).name)} · ${mecName(o.mec)}</span><span class="chip ${done === o.check.length ? 'green' : 'amber'}" style="margin-left:auto">${done} de ${o.check.length}</span></div>
+  <div class="bar"><i style="width:${done / o.check.length * 100}%;background:var(--accent)"></i></div>
+  ${ACT_CHECK.map((t, i) => `<label class="check"><input type="checkbox" id="chk-${o.folio}-${i}" data-act="chk" data-f="${o.folio}" data-i="${i}" ${o.check[i] ? 'checked' : ''}>${t}</label>`).join('')}</div>`; }).join('') || '<div class="card pad">No hay activaciones en curso.</div>'}</div>`;
+};
+
+V.reportes = () => {
+  const weeks = [['Esta semana',3,2],['Semana pasada',4,3],['Hace 2 semanas',5,2],['Hace 3 semanas',3,4]];
+  const max = Math.max(...weeks.map(w => w[1] + w[2]));
+  const ent = S.orders.filter(o => ['entregada','archivada'].includes(o.etapa));
+  const ticket = ent.reduce((s, o) => s + sub(o) * 1.16, 0) / Math.max(1, ent.length);
+  return `<div class="wrap"><div class="tiles"><div class="tile"><div class="v num">20d 1h</div><div class="l">Horas de técnico registradas (reloj)</div></div><div class="tile amber"><div class="v num">~46h</div><div class="l">Horas facturadas por semana</div></div><div class="tile green"><div class="v num">${money(ticket)}</div><div class="l">Ticket promedio (con IVA)</div></div><div class="tile red"><div class="v num">${active().length}</div><div class="l">Motos activas hoy</div></div></div>
+  <p class="muted small" style="margin:0">Horas del reloj de mecánico. La espera de refacciones no cuenta.</p>
+  <div class="eyebrow">Motos entregadas por taller · por semana</div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>Semana</th><th class="r">Taller principal</th><th class="r">Taller express</th><th class="r">Total</th><th style="width:40%"></th></tr></thead><tbody>
+  ${weeks.map(([w, a, b]) => `<tr><td><b>${w}</b></td><td class="r num">${a}</td><td class="r num">${b}</td><td class="r num"><b>${a + b}</b></td><td><div class="wkbar" style="width:${(a + b) / max * 100}%"><span class="a" style="flex:${a}"></span><span class="b" style="flex:${b}"></span></div></td></tr>`).join('')}
+  </tbody></table></div></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Taller principal</span><span><i style="background:var(--fg)"></i>Taller express</span></div>
+  <div class="eyebrow">Tiempo por técnico · mejor desempeño</div>
+  <div class="card"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Técnico</th><th>Horas trabajadas</th><th class="r">Entregadas</th><th class="r">Activas</th><th>Prom. por moto</th></tr></thead><tbody>
+  ${MECS.map((m, i) => `<tr><td>${i + 1}</td><td><b>${m.name}</b> <span class="muted">(${m.ini})</span></td><td class="num"><b>${m.horas}</b></td><td class="r num">${S.orders.filter(o => o.mec === m.ini && ['entregada','archivada'].includes(o.etapa)).length}</td><td class="r num">${active().filter(o => o.mec === m.ini).length}</td><td class="num">${m.prom}</td></tr>`).join('')}
+  </tbody></table></div></div><p class="muted small" style="margin:0">Todo se puede exportar a Excel cuando se necesite.</p></div>`;
+};
+
+V.usuarios = () => {
+  const U = [['Mariana López','ML','Asesora de servicio','Recibe motos, cotiza, habla con el cliente y entrega'],['Luis Ramírez','LR','Mecánico','Ve sus motos, registra tiempo, fotos y notas'],['Ana Torres','AT','Mecánica','Ve sus motos, registra tiempo, fotos y notas'],['Diego Morales','DM','Mecánico','Ve sus motos, registra tiempo, fotos y notas'],['Patricia Gómez','PG','Partes','Surte y ordena refacciones, registra guías'],['Raúl Medina','RM','Lavado','Marca motos lavadas y listas'],['Gerencia','GE','Administrador','Todo, más reportes y usuarios']];
+  return `<div class="wrap"><div class="card"><div class="tbl-wrap"><table><thead><tr><th>Nombre</th><th>Clave</th><th>Rol</th><th>Qué puede hacer</th></tr></thead><tbody>${U.map(u => `<tr><td><b>${u[0]}</b></td><td>${u[1]}</td><td><span class="chip">${u[2]}</span></td><td class="muted">${u[3]}</td></tr>`).join('')}</tbody></table></div></div><p class="muted small" style="margin:0">Cada acción en el sistema queda firmada con la clave de quien la hizo.</p></div>`;
+};
+
+/* ----- nueva orden ----- */
+const FREQ = [['cliente','cliente'],['modelo','modelo'],['serie','no. serie'],['km','kilometraje'],['tel','teléfono del cliente'],['mail','correo del cliente'],['dir','dirección del cliente'],['color','color de la moto'],['comb','combustible'],['placa','placa (o S/P)'],['nota','anotación general de recepción']];
+function blankForm(pre = {}){ return { tipo:'S.Correctivo', cliente:'', modelo:'', tel:'', mail:'', dir:'', color:'', serie:'', km:'', comb:'', placa:'', servicio:'', nota:'', video:false, fotos:0, destino:'taller', ...pre }; }
+function missing(){ const f = S.form; const m = FREQ.filter(([k]) => !String(f[k]).trim()).map(x => x[1]); if (!f.video) m.push('video de recepción'); return m; }
+V.nueva = () => {
+  if (!S.form) S.form = blankForm();
+  const f = S.form;
+  const inp = (k, label, ph = '', type = 'text', full = false) => `<div class="field ${full ? 'full' : ''}"><label for="f-${k}">${label}</label><input id="f-${k}" type="${type}" data-fk="${k}" value="${esc(f[k])}" placeholder="${esc(ph)}"></div>`;
+  return `<div class="wrap wide"><div class="new-grid"><div class="card pad" style="display:flex;flex-direction:column;gap:16px">
+  <div class="folio-band"><span class="plate lg"><b>${f.tipo === 'Activación' ? 'ACT' : 'KW'}</b><span>•••••</span></span><div><b>El folio se genera al guardar.</b> El número consecutivo lo asigna el sistema y nunca se repite, aunque dos asesores capturen al mismo tiempo.</div></div>
+  <div style="display:flex;justify-content:flex-end"><button class="btn sm" data-act="fillex">${ico('doc')}Llenar con datos de ejemplo</button></div>
+  <div class="grid2">
+    <div class="field"><label for="f-tipo">Tipo de servicio</label><select id="f-tipo" data-fk="tipo">${TIPOS.map(t => `<option ${t === f.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="field"><label for="f-modelo">Modelo</label><input id="f-modelo" type="text" list="modelos" data-fk="modelo" value="${esc(f.modelo)}" placeholder="Ej. Ninja 400"><datalist id="modelos">${MODELOS.map(m => `<option value="${m}">`).join('')}</datalist></div>
+    ${inp('cliente','Cliente','Nombre o teléfono, si ya vino aparece solo')}${inp('tel','Teléfono del cliente','55 0000 0000','tel')}
+    ${inp('mail','Correo electrónico del cliente','cliente@correo.com','email')}${inp('color','Color de la moto','Verde')}
+    ${inp('dir','Dirección completa del cliente','Calle y número, colonia, alcaldía o municipio, C.P., ciudad','text',true)}
+    ${inp('serie','No. de serie (VIN)','Últimos 8')}${inp('km','Kilometraje','','number')}
+    <div class="field"><label for="f-comb">Combustible</label><select id="f-comb" data-fk="comb">${['','Reserva','1/4','1/2','3/4','Lleno'].map(c => `<option value="${c}" ${c === f.comb ? 'selected' : ''}>${c || 'Nivel al recibir'}</option>`).join('')}</select></div>
+    ${inp('placa','Placa','ABC-123 o S/P si no trae')}
+    <div class="field full"><label for="f-servicio">Servicio a realizar</label><textarea id="f-servicio" data-fk="servicio" placeholder="001 Servicio de 6,000 km&#10;002 Revisión de frenos">${esc(f.servicio)}</textarea></div>
+    <div class="field full"><label for="f-nota">Anotación general de recepción · obligatoria</label><span class="hint">Acuerdos con el cliente, condiciones especiales, objetos que deja en la moto. Queda con sello de tiempo en la bitácora y sale en el PDF.</span><textarea id="f-nota" data-fk="nota" placeholder="Ej. Cliente pide no lavar el tanque; deja casco y candado en el baúl. O «Sin observaciones»">${esc(f.nota)}</textarea></div>
+  </div>
+  <div class="field"><label>Video de recepción · obligatorio, con sello de tiempo</label><span class="hint">Siempre en condición de llegada, antes de lavar. Documenta daños preexistentes.</span><button class="capture ${f.video ? 'ok' : ''}" data-act="video">${ico(f.video ? 'check' : 'video')}${f.video ? 'Video 00:48<br>' + fTime(NOW) : 'Grabar con cámara'}</button></div>
+  <div class="field"><label>Fotos de recepción · daños, rayones o faltantes</label><span class="hint">Cada foto se anota y va al PDF de recepción.</span><div style="display:flex;gap:8px;flex-wrap:wrap">${[...Array(f.fotos)].map((_, i) => `<div class="photo" style="width:120px;height:96px">Foto ${i + 1}</div>`).join('')}<button class="capture" data-act="foto">${ico('cam')}Tomar foto</button></div></div>
+  <div class="field"><label>¿A dónde va la moto?</label><div class="choice"><button class="${f.destino === 'taller' ? 'on' : ''}" data-act="dest" data-k="taller"><b>Disponible para taller</b><span>Un mecánico la toma directo</span></button><button class="${f.destino === 'lavado' ? 'on' : ''}" data-act="dest" data-k="lavado"><b>A lavado primero</b><span>Llegó muy sucia, se lava antes de que la tome un mecánico</span></button></div></div>
+  <div style="display:flex;flex-direction:column;gap:8px"><button class="btn primary" id="crear" data-act="crear" style="align-self:flex-start;padding:12px 22px">Crear orden</button><div class="missing" id="missing"></div></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px"><div class="card pad" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:22px">Cotización</h2><p class="muted small" style="margin:0">Para llamadas y mostrador. Si el cliente dice adelante, estas líneas entran solas a la orden al crearla.</p>
+  <div class="field"><label for="f-paq">Paquetes de servicio</label><select id="f-paq" data-act-change="paq"><option value="">Elegir paquete…</option>${Object.entries(PAQ).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('')}</select></div>
+  <div class="grid2"><div class="field full"><label for="q-desc">Descripción</label><input id="q-desc" type="text" placeholder="Ej. Juego de balatas"></div><div class="field"><label for="q-precio">Precio (sin IVA)</label><input id="q-precio" type="number" placeholder="$"></div><div class="field"><label for="q-mo">Mano de obra (sin IVA)</label><input id="q-mo" type="number" placeholder="$0 si no aplica"></div></div>
+  <button class="btn sm" data-act="qadd" style="align-self:flex-start">${ico('plus')}Agregar línea</button>
+  <div id="quote"></div></div></div></div></div>`;
+};
+function quoteHTML(lines, editable){
+  const s = lines.reduce((a, l) => a + lineTotal(l), 0);
+  return `${lines.length ? `<div class="tbl-wrap"><table><thead><tr><th>Concepto</th><th class="r">Cant</th><th class="r">Importe</th>${editable ? '<th></th>' : '<th>Estado</th>'}</tr></thead><tbody>${lines.map((l, i) => `<tr><td>${esc(l.desc)}<br><span class="muted small">${esc(l.sku)}</span></td><td class="r num">${l.cant}</td><td class="r num">${money(lineTotal(l))}</td>${editable ? `<td><button class="btn sm" data-act="qdel" data-i="${i}" aria-label="Quitar">${ico('x')}</button></td>` : `<td><span class="chip ${l.estado === 'Ordenada' ? 'amber' : 'green'}">${l.estado}</span></td>`}</tr>`).join('')}</tbody></table></div>` : '<p class="muted small" style="margin:0">Sin líneas todavía.</p>'}
+  <div class="totals"><span>Subtotal sin IVA</span><span class="num">${money(s)}</span><span>IVA 16%</span><span class="num">${money(s * .16)}</span><span style="align-self:end;letter-spacing:.08em;font-size:11px;text-transform:uppercase">Total con IVA</span><span class="big num">${money(s * 1.16)}</span></div>`;
+}
+function refreshForm(){
+  const q = document.getElementById('quote'); if (q) q.innerHTML = quoteHTML(S.formLines, true);
+  const m = missing(); const b = document.getElementById('crear'); const t = document.getElementById('missing');
+  if (b) b.disabled = m.length > 0; if (t) t.textContent = m.length ? 'Falta: ' + m.join(', ') + '. Todos los datos son obligatorios para subir la moto.' : '';
+}
+
+/* ----- detalle de orden ----- */
+function nextActions(o){
+  const A = [];
+  if (o.etapa === 'recepcion') { if (o.mec) A.push(['subir','Subir a taller (4 fotos)','primary']); else A.push(['pickmec','Asignar mecánico','primary']); A.push(['cancelar','Cancelar orden · cliente no aceptó','danger']); }
+  if (o.etapa === 'taller') { A.push(['pedirAut','Enviar cotización al cliente','']); A.push(['pedirRef','Pedir refacciones','']); A.push(['terminar','Trabajo terminado · a lavado','primary']); }
+  if (o.etapa === 'autorizar') A.push(['autorizo','Cliente autorizó','primary']);
+  if (o.etapa === 'refacciones') A.push(['refLlegaron','Llegaron las refacciones','primary']);
+  if (o.etapa === 'lavado') A.push(['lavada','Lavado listo','primary']);
+  if (o.etapa === 'lista') A.push(['entregar','Registrar entrega','primary']);
+  if (o.etapa === 'entregada') A.push(['archivar','Archivar','']);
+  return A;
+}
+function statusLine(o){
+  if (o.etapa === 'recepcion') return o.mec ? `En Recepción · asignada a ${mecName(o.mec)}` : 'En Recepción · sin mecánico asignado';
+  if (o.etapa === 'taller') return `En ${o.bay === 'express' ? 'Taller express' : 'Taller principal'} · ${mecName(o.mec)}`;
+  if (o.etapa === 'entregada') return `Entregada el ${fDT(o.entregada)}`;
+  if (o.etapa === 'archivada') return `Archivada · entregada el ${fDT(o.entregada)}`;
+  return ETAPA[o.etapa];
+}
+function drawer(){
+  const o = getO(S.open); if (!o) return '';
+  const c = cli(o); const si = STEP_I[o.etapa]; const fl = flag(o);
+  const steps = ['Recepción','Taller','Surtido','Lavado','Entrega'].map((t, i) => `<div class="step ${i < si ? 'done' : i === si ? 'cur' : ''}"><i>${i < si ? '✓' : i + 1}</i><span>${t}</span></div>`).join('');
+  const sec = (k, icon, title, right, body) => `<button data-act="sec" data-k="${k}" aria-expanded="${S.sec === k}">${ico(icon)}${title}<span class="r">${right}${ico('chev')}</span></button>${S.sec === k ? `<div class="acc-body">${body}</div>` : ''}`;
+  const tot = sub(o) * 1.16; const ord = o.lines.some(l => l.estado === 'Ordenada');
+  const body = `
+   <div class="status ${fl === 'grey' ? '' : fl}" style="${fl === 'grey' ? 'background:var(--surface-2)' : ''}">${statusLine(o)}</div>
+   <div class="steps">${steps}</div>
+   <div class="status amber" style="font-weight:500"><b>Anotación de recepción:</b> ${esc(o.nota)}</div>
+   ${nextActions(o).length ? `<div class="eyebrow">Tu siguiente paso · ${S.user.name} (${S.user.rol})</div><div style="display:flex;gap:8px;flex-wrap:wrap">${nextActions(o).map(([a, t, k]) => `<button class="btn ${k}" data-act="${a}" data-f="${o.folio}">${t}</button>`).join('')}</div>` : ''}
+   ${S.picking === o.folio ? `<div class="mech-btns">${MECS.map(m => `<button class="mech-btn" data-act="assign" data-f="${o.folio}" data-m="${m.ini}">${ico('wrench')}${m.name}</button>`).join('')}</div>` : ''}
+   <div class="acc">
+    ${sec('cot','tag','Cotización y refacciones', `${money(tot)}${ord ? ' <span class="dot amber"></span>' : ''}`, quoteHTML(o.lines, false))}
+    ${sec('msg','chat','Mensajes', o.msgs.length || '', `<div style="display:flex;flex-direction:column;gap:8px">${o.msgs.map(m => `<div class="msg ${m.who === 'ML' ? 'me' : ''}"><small>${m.who} · ${fDT(m.t)}</small>${esc(m.txt)}</div>`).join('') || '<span class="muted small">Sin mensajes. Lo que escriban aquí lo ve todo el equipo de esta orden.</span>'}</div><form class="inline-form" data-form="msg" data-f="${o.folio}"><input type="text" id="msg-in" placeholder="Escribe un mensaje al equipo"><button class="btn sm primary" type="submit">Enviar</button></form>`)}
+    ${sec('fot','cam','Fotos y video', o.fotos + (o.etapa !== 'recepcion' ? 4 : 0), `<div class="photos">${[...Array(o.fotos)].map((_, i) => `<div class="photo">Recepción ${i + 1} · ${fDT(o.ingreso)}</div>`).join('')}${o.etapa !== 'recepcion' ? [...Array(4)].map((_, i) => `<div class="photo">Plancha ${i + 1} · ${o.mec || 'ML'}</div>`).join('') : ''}</div><span class="muted small">Video de recepción con sello de tiempo · 00:52</span>`)}
+    ${sec('con','phone','Contacto con el cliente', daysSince(o.ultContacto) + ' días', `<div><b>${esc(c.name)}</b> · <span class="num">${esc(c.tel)}</span> · ${esc(c.mail)}</div><div class="small muted">Último contacto registrado: ${fDT(o.ultContacto)}</div><button class="btn sm primary" data-act="contacto" data-f="${o.folio}" style="align-self:flex-start">${ico('phone')}Registrar avance enviado al cliente</button>`)}
+    ${sec('dat','doc','Datos de la moto y la orden', o.tipo, `<div class="grid2 small"><div><span class="muted">Modelo</span><br><b>${esc(o.modelo)}</b></div><div><span class="muted">Serie (VIN)</span><br><b>${esc(o.serie)}</b></div><div><span class="muted">Kilometraje</span><br><b class="num">${o.km.toLocaleString('es-MX')} km</b></div><div><span class="muted">Color · Placa</span><br><b>${esc(o.color)} · ${esc(o.placa)}</b></div><div><span class="muted">Combustible</span><br><b>${esc(o.comb)}</b></div><div><span class="muted">Ingreso</span><br><b>${fDT(o.ingreso)}</b></div><div class="field full"><span class="muted">Servicio a realizar</span><br><b>${esc(o.servicio)}</b></div></div>`)}
+    ${sec('bit','clock','Tiempos y bitácora', o.horas, `<div class="grid2 small"><div><span class="muted">Tiempo del mecánico</span><br><b>${o.horas}</b></div><div><span class="muted">Detenida por refacciones</span><br><b>${o.etapa === 'refacciones' ? daysSince(o.lines.find(l => l.pedido)?.pedido.t || NOW) + 'd' : '0m'}</b></div></div><span class="muted small">La espera de refacciones no cuenta en el tiempo del mecánico.</span><div class="eyebrow">Bitácora · quién hizo qué (${o.bit.length})</div><div class="timeline">${[...o.bit].sort((a, b) => a.t - b.t).map(b => `<div><small>${fDT(b.t)} · ${b.who}</small>${esc(b.txt)}</div>`).join('')}</div><form class="inline-form" data-form="nota" data-f="${o.folio}"><input type="text" id="nota-in" placeholder="Nota rápida"><button class="btn sm" type="submit">${ico('plus')}Nota rápida</button></form>`)}
+   </div>`;
+  return `<div class="scrim" data-act="close"></div><aside class="drawer" role="dialog" aria-label="Orden ${code(o)}"><div class="dr-h"><div style="display:flex;flex-direction:column;gap:8px">${plate(o,'lg')}<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="chip ${fl === 'grey' ? '' : fl}"><span class="dot ${fl}"></span>${flagName[fl]}</span><span class="small"><b>${esc(o.modelo)}</b> · ${esc(c.name)} · ${daysSince(o.ingreso)} días en el taller · ${o.tipo}</span></div></div><button class="x" data-act="close" aria-label="Cerrar">${ico('x')}</button></div><div class="dr-b">${body}</div></aside>`;
+}
+
+function modal(){
+  const m = S.modal; if (!m) return '';
+  if (m.type === 'subir') {
+    const o = getO(m.f);
+    return `<div class="modal"><div class="card pad"><div style="display:flex;gap:10px;align-items:center">${plate(o)}<h2 style="font-size:20px">Moto en plancha · fotos obligatorias</h2></div>
+    <div class="field"><label>¿A qué taller sube?</label><div class="choice"><button class="${m.bay === 'principal' ? 'on' : ''}" data-act="bay" data-k="principal"><b>Taller principal</b><span>Servicios y reparaciones mayores</span></button><button class="${m.bay === 'express' ? 'on' : ''}" data-act="bay" data-k="express"><b>Taller express</b><span>Servicios rápidos y activaciones</span></button></div></div>
+    <p class="small" style="margin:0">Toma <b>4 fotos con la moto sobre la plancha</b>. Cada foto queda sellada con fecha, hora y tu clave (${S.user.ini}).</p>
+    <div class="eyebrow">Fotos en plancha · ${m.fotos} de 4</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${[...Array(m.fotos)].map((_, i) => `<div class="photo" style="width:90px;height:70px">Foto ${i + 1}</div>`).join('')}${m.fotos < 4 ? `<button class="capture" style="width:90px;height:70px" data-act="mfoto">${ico('cam')}Tomar</button>` : ''}</div>
+    <div style="display:flex;gap:8px"><button class="btn primary" data-act="subirOk" ${m.fotos < 4 ? 'disabled' : ''}>${m.fotos < 4 ? `Faltan ${4 - m.fotos} fotos` : 'Subir a taller'}</button><button class="btn" data-act="mclose">Cancelar</button></div></div></div>`;
+  }
+  if (m.type === 'cancelar') {
+    const o = getO(m.f);
+    return `<div class="modal"><div class="card pad"><h2 style="font-size:20px">¿Cancelar la orden ${code(o)}?</h2><p style="margin:0">El cliente no aceptó la cotización. La orden se archiva y queda en el historial.</p><div style="display:flex;gap:8px"><button class="btn primary" data-act="cancelOk" data-f="${o.folio}">Sí, cancelar orden</button><button class="btn" data-act="mclose">No, regresar</button></div></div></div>`;
+  }
+  return '';
+}
+
+function notifPanel(){
+  if (!S.notifOpen) return '';
+  return `<div class="notif" role="dialog" aria-label="Notificaciones"><div class="notif-h"><span class="eyebrow">Notificaciones · ${S.user.first}</span><button class="btn sm" data-act="nclear">Borrar todas</button></div>
+  ${S.notifs.map((n, i) => { const o = getO(n.folio); return `<div class="notif-i"><button class="body" data-act="nopen" data-f="${n.folio}"><b>${o ? code(o) : ''}</b> · ${esc(n.txt)}<small>${fDT(n.t)} · de ${n.who}</small></button><button class="link" data-act="ndel" data-i="${i}" aria-label="Quitar">${ico('x')}</button></div>`; }).join('') || '<div class="pad muted small">Sin notificaciones.</div>'}</div>`;
+}
+
+/* ===== render ===== */
+S.user = { name:'Mariana López', first:'Mariana', ini:'ML', rol:'Asesora' };
+const root = document.getElementById('root');
+function brandHTML(){ return `<div class="brand"><div class="brand-mark">${ico('gear')}</div><div><div class="brand-name">${esc(BRAND.name)}</div><div class="brand-sub">${esc(BRAND.sub)}</div></div></div>`; }
+function render(){
+  if (!S.logged) {
+    root.innerHTML = `<div class="login"><form class="card" data-form="login">${brandHTML()}<div class="field"><label for="l-user">Usuario</label><input id="l-user" type="text" value="asesor.demo" autocomplete="off"></div><div class="field"><label for="l-pass">Contraseña</label><input id="l-pass" type="password" value="demo1234" autocomplete="off"></div><button class="btn primary" type="submit" style="justify-content:center;padding:12px">Iniciar sesión</button><p class="muted small" style="margin:0">Versión de demostración. Todos los datos son de ejemplo.</p></form></div>`;
+    return;
+  }
+  const scroll = document.querySelector('.content')?.scrollTop || 0;
+  const sameView = root.dataset.view === S.view;
+  root.innerHTML = `<div class="app"><nav class="side ${S.menuOpen ? 'open' : ''}" aria-label="Secciones">${brandHTML()}<div class="nav">${NAV.map(([k, t, i]) => { const b = badge(k); return `<button class="${S.view === k ? 'on' : ''}" data-act="nav" data-v="${k}">${ico(i)}<span>${t}</span>${b ? `<span class="badge">${b}</span>` : ''}</button>`; }).join('')}</div>
+  <div class="who"><small>Sesión activa</small><b>${S.user.name}</b> (${S.user.ini})<br><span style="color:var(--side-muted)">${S.user.rol}</span><br><button data-act="logout">Cerrar sesión</button></div></nav>
+  ${S.menuOpen ? '<div class="scrim" style="z-index:44" data-act="menu"></div>' : ''}
+  <div class="main"><header class="top"><button class="menu-btn" data-act="menu" aria-label="Menú">${ico('menu')}</button><h1>${TITLES[S.view]}</h1><input class="search" id="search" type="search" placeholder="Buscar orden, cliente, serie…" value="${esc(S.q)}"><span class="demo-pill">Demo · datos de ejemplo</span><button class="bell" data-act="notif" aria-label="Notificaciones">${ico('bell')}<span class="lbl">Avisos</span>${S.notifs.length ? `<span class="count">${S.notifs.length}</span>` : ''}</button></header>
+  <main class="content">${V[S.view]()}</main></div></div>${notifPanel()}${S.open ? drawer() : ''}${modal()}`;
+  root.dataset.view = S.view;
+  if (sameView) document.querySelector('.content').scrollTop = scroll;
+  const dr = document.querySelector('.dr-b'); if (dr && S.drScroll) dr.scrollTop = S.drScroll;
+  if (S.view === 'nueva') refreshForm();
+}
+
+/* ===== acciones ===== */
+function go(v){ S.view = v; S.menuOpen = false; S.notifOpen = false; if (v !== 'ordenes') { S.clientFilter = null; } render(); document.querySelector('.content').scrollTop = 0; }
+function openO(f){ S.open = +f; S.sec = null; S.picking = null; S.drScroll = 0; S.notifOpen = false; render(); }
+function after(o, msg){ S.drScroll = document.querySelector('.dr-b')?.scrollTop || 0; render(); toast(msg); }
+const ACT = {
+  nav: d => go(d.v), menu: () => { S.menuOpen = !S.menuOpen; render(); },
+  logout: () => { S.logged = false; S.open = null; render(); },
+  open: d => openO(d.f), close: () => { S.open = null; render(); },
+  sec: d => { S.drScroll = document.querySelector('.dr-b')?.scrollTop || 0; S.sec = S.sec === d.k ? null : d.k; render(); },
+  notif: () => { S.notifOpen = !S.notifOpen; render(); },
+  nclear: () => { S.notifs = []; render(); }, ndel: d => { S.notifs.splice(+d.i, 1); render(); }, nopen: d => openO(d.f),
+  skip: () => { S.hoyIdx++; render(); },
+  ttab: d => { S.tallerTab = d.k; render(); },
+  assign: d => { const o = getO(d.f); o.mec = d.m; S.picking = null; addBit(o, 'Asignó la moto a ' + mecName(d.m)); notify(o, `${o.modelo} asignada a ${mecName(d.m)}`); if (S.open) after(o, `Asignada a ${mecName(d.m)}. Ya le llegó la notificación.`); else { render(); toast(`Asignada a ${mecName(d.m)}. Ya le llegó la notificación.`); } },
+  pickmec: d => { S.picking = +d.f; after(getO(d.f), 'Elige al mecánico'); },
+  subir: d => { S.modal = { type:'subir', f:+d.f, bay:'principal', fotos:0 }; render(); },
+  bay: d => { S.modal.bay = d.k; render(); }, mfoto: () => { S.modal.fotos++; render(); }, mclose: () => { S.modal = null; render(); },
+  subirOk: () => { const o = getO(S.modal.f); o.etapa = 'taller'; o.bay = S.modal.bay; addBit(o, `Subió a ${o.bay === 'express' ? 'Taller express' : 'Taller principal'} · 4 fotos en plancha`, o.mec || 'ML'); notify(o, `${o.modelo} subió a taller`); S.modal = null; after(o, 'La moto subió a taller'); },
+  cancelar: d => { S.modal = { type:'cancelar', f:+d.f }; render(); },
+  cancelOk: d => { const o = getO(d.f); o.etapa = 'archivada'; o.entregada = new Date(); o.archivada = new Date(); addBit(o, 'Orden cancelada: el cliente no aceptó la cotización'); S.modal = null; S.open = null; render(); toast('Orden cancelada y archivada'); },
+  pedirAut: d => { const o = getO(d.f); o.etapa = 'autorizar'; o.ultContacto = new Date(); addBit(o, `Envió cotización al cliente por ${money(sub(o) * 1.16)}`); notify(o, `Cotización de ${o.modelo} enviada, esperando autorización`); after(o, 'Cotización enviada al cliente'); },
+  autorizo: d => { const o = getO(d.f); o.etapa = 'taller'; addBit(o, 'Cliente autorizó la cotización'); notify(o, `Cliente autorizó ${o.modelo}`); after(o, 'Autorizada. Regresa al taller.'); },
+  pedirRef: d => { const o = getO(d.f); o.etapa = 'refacciones'; const l = o.lines.find(x => x.precio > 0) || o.lines[0]; l.estado = 'Ordenada'; l.pedido = { t:new Date(), who:'Partes', nota:'Pedido al proveedor, sin guía todavía' }; addBit(o, 'Pidió refacción: ' + l.desc); notify(o, `${o.modelo} detenida esperando refacciones`); after(o, 'Refacción pedida. La moto queda en amarillo.'); },
+  refLlegaron: d => { const o = getO(d.f); o.lines.forEach(l => { if (l.estado === 'Ordenada') l.estado = 'En stock'; }); o.etapa = 'taller'; addBit(o, 'Llegaron las refacciones', 'PG'); notify(o, `Llegaron las refacciones de ${o.modelo}`); after(o, 'Refacciones en stock. Regresa al taller.'); },
+  llego: d => { const o = getO(d.f); o.lines.forEach(l => { if (l.sku === d.sku) l.estado = 'En stock'; }); if (!o.lines.some(l => l.estado === 'Ordenada') && o.etapa === 'refacciones') o.etapa = 'taller'; addBit(o, 'Refacción en stock: ' + d.sku, 'PG'); render(); toast('Refacción pasada a stock'); },
+  terminar: d => { const o = getO(d.f); o.etapa = 'lavado'; addBit(o, 'Trabajo terminado, pasa a lavado', o.mec); notify(o, `${o.modelo} terminada, pasa a lavado`, o.mec); after(o, 'Terminada. Pasa a lavado.'); },
+  lavada: d => { const o = getO(d.f); o.etapa = 'lista'; addBit(o, 'Lavado final listo', 'RM'); notify(o, `${o.modelo} lista para entrega. Avisa al cliente.`, 'RM'); after(o, 'Lista para entrega'); },
+  entregar: d => { const o = getO(d.f); o.etapa = 'entregada'; o.entregada = new Date(); addBit(o, 'Moto entregada al cliente · firma de conformidad'); after(o, 'Entrega registrada'); },
+  archivar: d => { const o = getO(d.f); o.etapa = 'archivada'; o.archivada = new Date(); addBit(o, 'Orden archivada'); S.open = null; render(); toast('Orden archivada'); },
+  contacto: d => { const o = getO(d.f); o.ultContacto = new Date(); addBit(o, 'Envió avance al cliente'); after(o, 'Contacto registrado'); },
+  recoger: d => { const c = S.citas.find(x => x.id === +d.id); c.estado = 'En camino al taller'; render(); toast('Recolección registrada'); },
+  convertir: d => { const c = S.citas.find(x => x.id === +d.id); const k = CLI[c.ci]; S.form = blankForm({ cliente:k.name, tel:k.tel, mail:k.mail, dir:k.dir, modelo:c.modelo }); S.formLines = []; S.citas = S.citas.filter(x => x !== c); go('nueva'); toast('Datos del cliente cargados desde la cita'); },
+  cf: d => { S.clientFilter = +d.id; S.q = ''; S.view = 'ordenes'; render(); },
+  clearcf: () => { S.clientFilter = null; render(); },
+  chk: (d, e) => { const o = getO(d.f); o.check[+d.i] = e.target.checked; if (e.target.checked) addBit(o, 'Checklist: ' + ACT_CHECK[+d.i], o.mec); render(); },
+  fillex: () => { S.form = blankForm({ tipo:'S.Preventivo', cliente:'Alejandro Fuentes', modelo:'Ninja 650', tel:'55 5600 1122', mail:'alejandro.fuentes@ejemplo.mx', dir:'Av. Insurgentes Sur 1000, Col. Del Valle, Benito Juárez, 03100, CDMX', color:'Verde', serie:'RA123456', km:'6020', comb:'1/2', placa:'DEM-321', servicio:'001 Servicio de 6,000 km\n002 Revisión de frenos', nota:'Sin observaciones', video:true, fotos:2 }); if (!S.formLines.length) S.formLines = PAQ.p2.lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })); render(); },
+  video: () => { S.form.video = true; render(); }, foto: () => { S.form.fotos++; render(); }, dest: d => { S.form.destino = d.k; render(); },
+  qadd: () => { const desc = document.getElementById('q-desc').value.trim(); const p = +document.getElementById('q-precio').value || 0; const mo = +document.getElementById('q-mo').value || 0; if (!desc) { toast('Escribe la descripción de la línea'); return; } S.formLines.push({ sku:'MANUAL', desc, cant:1, precio:p, mo, estado:'En stock' }); ['q-desc','q-precio','q-mo'].forEach(id => document.getElementById(id).value = ''); refreshForm(); },
+  qdel: d => { S.formLines.splice(+d.i, 1); refreshForm(); },
+  crear: () => {
+    if (missing().length) return;
+    const f = S.form; const isAct = f.tipo === 'Activación';
+    const folio = isAct ? S.nextAct++ : S.next++;
+    let ci = CLI.findIndex(c => c.name.toLowerCase() === f.cliente.trim().toLowerCase());
+    if (ci < 0) { CLI.push({ id:CLI.length, name:f.cliente.trim(), tel:f.tel, mail:f.mail, dir:f.dir }); ci = CLI.length - 1; }
+    const lines = S.formLines.length ? S.formLines : [{ sku:'DEMO-DIAG', desc:'Diagnóstico', cant:1, precio:0, mo:850, estado:'En stock' }];
+    const o = { folio, pre:isAct ? 'ACT' : 'KW', modelo:f.modelo.trim(), ci, tipo:f.tipo, etapa:f.destino === 'lavado' ? 'lavado' : 'recepcion', mec:null, bay:null, ingreso:new Date(), ultContacto:new Date(), km:+f.km || 0, serie:f.serie.trim(), color:f.color, placa:f.placa, comb:f.comb, servicio:f.servicio || 'Por definir', nota:f.nota, lines:lines.map(l => ({ ...l, pedido:null })), msgs:[], fotos:f.fotos, bit:[], check:isAct ? ACT_CHECK.map(() => false) : null, horas:'0m', entregada:null, archivada:null };
+    o.bit.push({ t:new Date(), who:'ML', txt:'Recepción de moto · video en condición de llegada con sello de tiempo' }, { t:new Date(), who:'ML', txt:'Anotación de recepción: ' + o.nota });
+    if (f.destino === 'lavado') o.bit.push({ t:new Date(), who:'ML', txt:'Llegó muy sucia: pasa a lavado antes del taller' });
+    S.orders.push(o); notify(o, `${o.modelo} de ${f.cliente} en recepción, falta asignar mecánico`);
+    S.form = null; S.formLines = []; S.view = 'hoy'; S.hoyIdx = Math.max(0, pendientes().indexOf(o)); render(); openO(o.folio); toast(`Orden ${code(o)} creada`);
+  }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.tagName === 'INPUT') return;
+  const fn = ACT[b.dataset.act]; if (fn) { e.preventDefault(); fn(b.dataset, e); }
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.act === 'chk') ACT.chk(t.dataset, e);
+  if (t.dataset.actChange === 'paq' && t.value) { PAQ[t.value].lines.forEach(l => S.formLines.push({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })); t.value = ''; refreshForm(); }
+  if (t.dataset.fk) { S.form[t.dataset.fk] = t.value; if (t.dataset.fk === 'tipo') { render(); } else refreshForm(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.fk) { S.form[t.dataset.fk] = t.value; refreshForm(); }
+  if (t.id === 'search') { S.q = t.value; S.clientFilter = null; if (S.view !== 'ordenes') { S.view = 'ordenes'; render(); const s = document.getElementById('search'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); } else { document.querySelector('.content').innerHTML = V.ordenes(); } }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.dataset.form === 'login') { S.logged = true; render(); return; }
+  const o = getO(f.dataset.f); const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return;
+  if (f.dataset.form === 'msg') { o.msgs.push({ who:'ML', t:new Date(), txt:v }); }
+  if (f.dataset.form === 'nota') { addBit(o, 'Nota: ' + v); }
+  after(o, f.dataset.form === 'msg' ? 'Mensaje enviado' : 'Nota guardada');
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.modal) S.modal = null; else if (S.open) S.open = null; else S.notifOpen = false; render(); } });
+render();
+</script>
+</body>
+</html>
