@@ -254,6 +254,12 @@ textarea{min-height:70px;resize:vertical}
   .steps .step span{font-size:10.5px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.ia-fields{display:flex;flex-direction:column;gap:0}
+.ia-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.ia-row:first-child{border-top:0}
+.ia-row .k{color:var(--muted)}
+.ia-row .v{font-weight:600;text-align:right}
+.ia-row .v.miss{color:var(--red);font-weight:500}
 </style>
 </head>
 <body>
@@ -324,7 +330,7 @@ const ACT_CHECK = ['Niveles de aceite y refrigerante','Torque de tornillería','
 
 const S = {
   logged:false, view:'hoy', open:null, sec:null, hoyIdx:0, tallerTab:'banderas', q:'', clientFilter:null,
-  notifOpen:false, menuOpen:false, modal:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
+  notifOpen:false, menuOpen:false, modal:null, recep:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
 };
 
 function lineTotal(l){ return l.cant * l.precio + l.mo; }
@@ -441,11 +447,11 @@ function boardCard(o){
 /* ===== vistas ===== */
 const NAV = [
   ['hoy','Hoy','check'],['taller','Taller','flag'],['tablero','Tablero','grid'],['asignar','Por asignar','clock'],['calendario','Calendario','cal'],
-  ['citas','Citas y recolecciones','truck'],['nueva','Nueva orden','plus'],['ordenes','Órdenes','list'],['clientes','Clientes','id'],
+  ['citas','Citas y recolecciones','truck'],['nueva','Nueva orden','plus'],['recep','Recepción con IA','chat'],['ordenes','Órdenes','list'],['clientes','Clientes','id'],
   ['refacciones','Pendientes de refacciones','box'],['archivados','Archivados','archive'],['mecanicos','Mecánicos','wrench'],
   ['activaciones','Activaciones','bolt'],['reportes','Reportes','chart'],['usuarios','Usuarios','users']
 ];
-const TITLES = { hoy:'Hoy', taller:'Taller', tablero:'Tablero', asignar:'Por asignar', calendario:'Calendario', citas:'Citas y recolecciones', nueva:'Nueva orden de servicio', ordenes:'Todas las órdenes', clientes:'Clientes', refacciones:'Pendientes de refacciones', archivados:'Archivados', mecanicos:'Carga por mecánico', activaciones:'Activaciones de motos nuevas', reportes:'Reportes del taller', usuarios:'Usuarios y permisos' };
+const TITLES = { hoy:'Hoy', taller:'Taller', tablero:'Tablero', asignar:'Por asignar', calendario:'Calendario', citas:'Citas y recolecciones', nueva:'Nueva orden de servicio', recep:'Recepción con IA', ordenes:'Todas las órdenes', clientes:'Clientes', refacciones:'Pendientes de refacciones', archivados:'Archivados', mecanicos:'Carga por mecánico', activaciones:'Activaciones de motos nuevas', reportes:'Reportes del taller', usuarios:'Usuarios y permisos' };
 function badge(k){
   if (k === 'hoy' || k === 'asignar') return pendientes().length;
   if (k === 'refacciones') return conPedidos().length;
@@ -650,6 +656,80 @@ function refreshForm(){
   if (b) b.disabled = m.length > 0; if (t) t.textContent = m.length ? 'Falta: ' + m.join(', ') + '. Todos los datos son obligatorios para subir la moto.' : '';
 }
 
+
+/* ----- recepción con IA: dictas o pegas el mensaje y la orden se llena sola ----- */
+const COLORES = ['Verde','Negro','Rojo','Azul','Gris','Blanco','Plata','Naranja','Amarillo'];
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function parseRecep(text){
+  const t = ' ' + norm(text) + ' ';
+  const f = blankForm(); const found = []; const miss = [];
+  const mark = (k, label, ok) => (ok ? found : miss).push(label);
+  // cliente: coincidencia con la base de clientes
+  const ci = CLI.findIndex(c => t.includes(' ' + norm(c.name) + ' ') || t.includes(' ' + norm(c.name) + ',') || t.includes(' ' + norm(c.name) + '.'));
+  if (ci >= 0){ f.cliente = CLI[ci].name; f.tel = CLI[ci].tel; f.mail = CLI[ci].mail; f.dir = CLI[ci].dir; }
+  mark('cliente', 'Cliente', ci >= 0); if (ci >= 0){ found.push('Teléfono', 'Correo', 'Dirección'); }
+  // teléfono suelto si no hay cliente conocido
+  if (!f.tel){ const m = text.match(/(\d{2}[\s-]?\d{4}[\s-]?\d{4})/); if (m){ f.tel = m[1]; found.push('Teléfono'); } }
+  // modelo
+  const mod = MODELOS.find(m => t.includes(' ' + norm(m) + ' ') || t.includes(' ' + norm(m) + ',') || t.includes(' ' + norm(m) + '.'));
+  if (mod) f.modelo = mod; mark('modelo', 'Modelo', !!mod);
+  // color
+  const col = COLORES.find(c => t.includes(' ' + norm(c).replace(/[oa]$/, '') ));
+  if (col) f.color = col; mark('color', 'Color', !!col);
+  // kilometraje
+  const km = text.match(/([\d][\d.,]*)\s*(?:km|kilometros|kilómetros)/i);
+  if (km) f.km = km[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '');
+  mark('km', 'Kilometraje', !!km);
+  // serie (VIN)
+  const ser = text.match(/\b([A-HJ-NPR-Z0-9]{11,17})\b/i) || text.match(/serie[:\s]+([A-Za-z0-9]{6,})/i);
+  if (ser) f.serie = ser[1].toUpperCase(); mark('serie', 'No. de serie', !!ser);
+  // placa
+  const pla = text.match(/\b([A-Z]{3}[- ]?\d{3})\b/i);
+  if (pla) f.placa = pla[1].toUpperCase(); mark('placa', 'Placa', !!pla);
+  // combustible
+  if (/tanque lleno|lleno/.test(t)) f.comb = 'Lleno'; else if (/medio tanque|mitad/.test(t)) f.comb = '1/2'; else if (/tres cuartos/.test(t)) f.comb = '3/4'; else if (/cuarto de tanque|un cuarto/.test(t)) f.comb = '1/4'; else if (/reserva/.test(t)) f.comb = 'Reserva';
+  mark('comb', 'Combustible', !!f.comb);
+  // paquete / servicio
+  let paq = null;
+  if (/6[.,]?000/.test(t) && /servicio/.test(t)) paq = 'p2';
+  else if (/1[.,]?000/.test(t) && /servicio/.test(t)) paq = 'p1';
+  else if (/kit de arrastre|arrastre/.test(t)) paq = 'p3';
+  else if (/frenos delanteros|balatas delanteras/.test(t)) paq = 'p4';
+  else if (/activaci/.test(t)) paq = 'p5';
+  else if (/diagnostico electrico|diagnóstico eléctrico|electrico|eléctrico/.test(t)) paq = 'p6';
+  const servLines = [];
+  if (paq) servLines.push(PAQ[paq].name.replace(/^Servicio /, 'Servicio '));
+  if (/frenos/.test(t) && paq !== 'p4') servLines.push('Revisión de frenos');
+  if (/ruido/.test(t)) servLines.push('Revisar ruido reportado por el cliente');
+  if (/no enciende|no arranca/.test(t)) servLines.push('Diagnóstico: no enciende');
+  if (servLines.length) f.servicio = servLines.map((s, i) => String(i + 1).padStart(3, '0') + ' ' + s).join('\n');
+  mark('servicio', 'Servicio a realizar', servLines.length > 0);
+  // tipo
+  f.tipo = /activaci/.test(t) ? 'Activación' : (paq === 'p1' || paq === 'p2') ? 'S.Preventivo' : 'S.Correctivo';
+  // anotación: la frase de acuerdos/objetos, si viene
+  const notaM = text.match(/((?:deja|ojo|nota|pide|trae)[^.]*\.)\s*$/i) || text.match(/(deja [^.]*)/i);
+  if (notaM) f.nota = notaM[1].trim().replace(/\.$/, '') + '.';
+  mark('nota', 'Anotación de recepción', !!f.nota);
+  return { form: f, paq, found, miss };
+}
+const RECEP_EJEMPLO = 'Llega Mariana Soto, trae una Ninja 650 verde con 12,400 km, serie JKAZR2A15NA065432. Viene por el servicio de 6,000 km y que le revisen los frenos, trae medio tanque. Deja casco y candado en el baúl, pide que no le laven el tanque.';
+function recepState(){ if (!S.recep) S.recep = { msgs: [{ who:'IA', txt:'Cuéntame la llegada como se la dirías a un compañero: quién llega, qué moto trae, kilometraje, serie, qué servicio pide y qué deja en la moto. Yo lleno la orden y tú la confirmas antes de crearla.' }], prop: null }; return S.recep; }
+V.recep = () => {
+  const r = recepState();
+  const prop = r.prop ? `<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">La IA propone · revisa antes de aplicar</div>
+  <div class="ia-fields">${[['Cliente', r.prop.form.cliente], ['Modelo', r.prop.form.modelo], ['Color', r.prop.form.color], ['Kilometraje', r.prop.form.km ? Number(r.prop.form.km).toLocaleString('es-MX') + ' km' : ''], ['No. de serie', r.prop.form.serie], ['Placa', r.prop.form.placa], ['Combustible', r.prop.form.comb], ['Tipo', r.prop.form.tipo], ['Servicio', r.prop.form.servicio.replace(/\n/g, ' · ')], ['Anotación', r.prop.form.nota]].map(([k, v]) => `<div class="ia-row"><span class="k">${k}</span><span class="v ${v ? '' : 'miss'}">${v ? esc(v) : 'sin dato — se captura en el formulario'}</span></div>`).join('')}</div>
+  ${r.prop.paq ? `<div class="small">Paquete detectado: <b>${esc(PAQ[r.prop.paq].name)}</b> — sus líneas entran a la cotización de la orden.</div>` : ''}
+  <div class="small muted">Detecté: ${r.prop.found.join(', ') || 'nada todavía'}.${r.prop.miss.length ? ' Falta: ' + r.prop.miss.join(', ') + '.' : ''} Nada se guarda hasta que creas la orden en el formulario.</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="recepApply">${ico('check')}Aplicar y revisar en el formulario</button><button class="btn" data-act="recepClear">Descartar</button></div></div>`
+  : `<div class="card pad"><div class="eyebrow">La IA propone</div><p class="muted small" style="margin:8px 0 0">Cuando dictes o pegues la llegada, aquí aparece la orden llenada para tu revisión. Nada se crea sin tu confirmación.</p></div>`;
+  return `<div class="wrap wide"><div class="new-grid"><div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Chat de recepción</div>
+  <div style="display:flex;flex-direction:column;gap:8px">${r.msgs.map(m => `<div class="msg ${m.who === 'ML' ? 'me' : ''}"><small>${m.who === 'ML' ? 'Asesor' : 'IA'} · ${fTime(new Date())}</small>${esc(m.txt)}</div>`).join('')}</div>
+  <form class="inline-form" data-form="recep"><input type="text" id="recep-in" placeholder="Dicta o pega la llegada: «Llega… trae una… viene por…»" autocomplete="off"><button class="btn primary" type="submit">Enviar</button></form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="recepEx">${ico('doc')}Probar con un dictado de ejemplo</button></div>
+  <p class="muted small" style="margin:0">En la app real esto entra por voz. Aquí es texto, con el mismo principio: la IA propone, la asesora confirma.</p></div>
+  <div style="display:flex;flex-direction:column;gap:16px">${prop}</div></div></div>`;
+};
+
 /* ----- detalle de orden ----- */
 function nextActions(o){
   const A = [];
@@ -774,6 +854,9 @@ const ACT = {
   clearcf: () => { S.clientFilter = null; render(); },
   chk: (d, e) => { const o = getO(d.f); o.check[+d.i] = e.target.checked; if (e.target.checked) addBit(o, 'Checklist: ' + ACT_CHECK[+d.i], o.mec); render(); },
   fillex: () => { S.form = blankForm({ tipo:'S.Preventivo', cliente:'Alejandro Fuentes', modelo:'Ninja 650', tel:'55 5600 1122', mail:'alejandro.fuentes@ejemplo.mx', dir:'Av. Insurgentes Sur 1000, Col. Del Valle, Benito Juárez, 03100, CDMX', color:'Verde', serie:'RA123456', km:'6020', comb:'1/2', placa:'DEM-321', servicio:'001 Servicio de 6,000 km\n002 Revisión de frenos', nota:'Sin observaciones', video:true, fotos:2 }); if (!S.formLines.length) S.formLines = PAQ.p2.lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })); render(); },
+  recepEx: () => { const r = recepState(); r.msgs.push({ who:'ML', txt:RECEP_EJEMPLO }); const p = parseRecep(RECEP_EJEMPLO); r.prop = p; r.msgs.push({ who:'IA', txt:'Listo. Llené la orden de ' + (p.form.cliente || 'el cliente') + ' (' + (p.form.modelo || 'modelo sin detectar') + '). Revisa la propuesta y aplícala cuando esté bien.' }); render(); },
+  recepApply: () => { const r = recepState(); if (!r.prop) return; S.form = { ...r.prop.form }; S.formLines = r.prop.paq ? PAQ[r.prop.paq].lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })) : []; S.recep = null; go('nueva'); toast('Datos cargados. Completa lo que falta y crea la orden.'); },
+  recepClear: () => { S.recep = null; render(); },
   video: () => { S.form.video = true; render(); }, foto: () => { S.form.fotos++; render(); }, dest: d => { S.form.destino = d.k; render(); },
   qadd: () => { const desc = document.getElementById('q-desc').value.trim(); const p = +document.getElementById('q-precio').value || 0; const mo = +document.getElementById('q-mo').value || 0; if (!desc) { toast('Escribe la descripción de la línea'); return; } S.formLines.push({ sku:'MANUAL', desc, cant:1, precio:p, mo, estado:'En stock' }); ['q-desc','q-precio','q-mo'].forEach(id => document.getElementById(id).value = ''); refreshForm(); },
   qdel: d => { S.formLines.splice(+d.i, 1); refreshForm(); },
@@ -810,6 +893,7 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
   if (f.dataset.form === 'login') { S.logged = true; render(); return; }
+  if (f.dataset.form === 'recep') { const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return; const r = recepState(); r.msgs.push({ who:'ML', txt:v }); const p = parseRecep(v); r.prop = p; r.msgs.push({ who:'IA', txt:'Listo. Detecté ' + (p.found.length ? p.found.join(', ') : 'poco todavía') + '. Revisa la propuesta a la derecha y aplícala cuando esté bien.' }); render(); return; }
   const o = getO(f.dataset.f); const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return;
   if (f.dataset.form === 'msg') { o.msgs.push({ who:'ML', t:new Date(), txt:v }); }
   if (f.dataset.form === 'nota') { addBit(o, 'Nota: ' + v); }
