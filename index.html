@@ -330,7 +330,7 @@ const ACT_CHECK = ['Niveles de aceite y refrigerante','Torque de tornillería','
 
 const S = {
   logged:false, view:'hoy', open:null, sec:null, hoyIdx:0, tallerTab:'banderas', q:'', clientFilter:null,
-  notifOpen:false, menuOpen:false, modal:null, recep:null, mecdia:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
+  notifOpen:false, menuOpen:false, modal:null, recep:null, mecdia:null, wa:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
 };
 
 function lineTotal(l){ return l.cant * l.precio + l.mo; }
@@ -793,6 +793,22 @@ V.mecdia = () => {
 };
 const MEC_EJEMPLO = 'Ya cambié las balatas y el líquido de frenos, pero la cadena ya no da más: hay que pedir un kit de arrastre. Subí 4 fotos del avance.';
 
+
+/* ----- mensaje al cliente: la IA redacta el avance, la asesora lo aprueba ----- */
+function waText(o){
+  const c = cli(o);
+  const first = c.name.split(' ')[0];
+  let mid = '';
+  if (o.etapa === 'recepcion') mid = 'Ya recibimos su moto y está en revisión inicial. En cuanto tengamos el diagnóstico completo se lo compartimos.';
+  else if (o.etapa === 'taller'){ const last = [...o.bit].reverse().find(b => !/Recepción de moto|Anotación de recepción/.test(b.txt)); mid = 'Su moto está en el taller. ' + (last ? 'Último avance: ' + last.txt.replace(/^Avance dictado: /, '') : 'Estamos trabajando en ella.'); }
+  else if (o.etapa === 'autorizar') mid = 'Le compartimos la cotización de su ' + o.modelo + ' por ' + money(sub(o) * 1.16) + ' (IVA incluido). ¿Nos autoriza a proceder con el trabajo?';
+  else if (o.etapa === 'refacciones'){ const l = o.lines.find(x => x.estado === 'Ordenada'); mid = 'Su moto está en espera de refacciones' + (l ? ' (' + l.desc + ')' : '') + '. En cuanto lleguen retomamos el trabajo y le avisamos de inmediato.'; }
+  else if (o.etapa === 'lavado') mid = 'El trabajo de su moto ya terminó y está en el lavado final.';
+  else if (o.etapa === 'lista') mid = 'Su moto ya está lista para entrega. Puede pasar por ella en horario de taller.';
+  else mid = 'Le compartimos el avance de su moto: está en proceso en el taller.';
+  return 'Hola ' + first + ', le escribo del taller por su ' + o.modelo + ' (' + code(o) + '). ' + mid + ' Quedamos atentos a sus comentarios.';
+}
+
 /* ----- detalle de orden ----- */
 function nextActions(o){
   const A = [];
@@ -828,7 +844,7 @@ function drawer(){
     ${sec('cot','tag','Cotización y refacciones', `${money(tot)}${ord ? ' <span class="dot amber"></span>' : ''}`, quoteHTML(o.lines, false))}
     ${sec('msg','chat','Mensajes', o.msgs.length || '', `<div style="display:flex;flex-direction:column;gap:8px">${o.msgs.map(m => `<div class="msg ${m.who === 'ML' ? 'me' : ''}"><small>${m.who} · ${fDT(m.t)}</small>${esc(m.txt)}</div>`).join('') || '<span class="muted small">Sin mensajes. Lo que escriban aquí lo ve todo el equipo de esta orden.</span>'}</div><form class="inline-form" data-form="msg" data-f="${o.folio}"><input type="text" id="msg-in" placeholder="Escribe un mensaje al equipo"><button class="btn sm primary" type="submit">Enviar</button></form>`)}
     ${sec('fot','cam','Fotos y video', o.fotos + (o.etapa !== 'recepcion' ? 4 : 0), `<div class="photos">${[...Array(o.fotos)].map((_, i) => `<div class="photo">Recepción ${i + 1} · ${fDT(o.ingreso)}</div>`).join('')}${o.etapa !== 'recepcion' ? [...Array(4)].map((_, i) => `<div class="photo">Plancha ${i + 1} · ${o.mec || 'ML'}</div>`).join('') : ''}</div><span class="muted small">Video de recepción con sello de tiempo · 00:52</span>`)}
-    ${sec('con','phone','Contacto con el cliente', daysSince(o.ultContacto) + ' días', `<div><b>${esc(c.name)}</b> · <span class="num">${esc(c.tel)}</span> · ${esc(c.mail)}</div><div class="small muted">Último contacto registrado: ${fDT(o.ultContacto)}</div><button class="btn sm primary" data-act="contacto" data-f="${o.folio}" style="align-self:flex-start">${ico('phone')}Registrar avance enviado al cliente</button>`)}
+    ${sec('con','phone','Contacto con el cliente', daysSince(o.ultContacto) + ' días', `<div><b>${esc(c.name)}</b> · <span class="num">${esc(c.tel)}</span> · ${esc(c.mail)}</div><div class="small muted">Último contacto registrado: ${fDT(o.ultContacto)}</div><button class="btn sm primary" data-act="contacto" data-f="${o.folio}" style="align-self:flex-start">${ico('phone')}Registrar avance enviado al cliente</button><button class="btn sm" data-act="waGen" data-f="${o.folio}" style="align-self:flex-start">${ico('chat')}Generar mensaje con IA</button>${S.wa && S.wa.f === o.folio ? `<div class="field" style="margin-top:4px"><label for="wa-txt">Borrador para WhatsApp · revísalo y cópialo; el envío lo haces tú</label><textarea id="wa-txt" rows="4">${esc(S.wa.txt)}</textarea></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm primary" data-act="waSend" data-f="${o.folio}">Ya lo envié, registrar contacto</button><button class="btn sm" data-act="waClear">Descartar borrador</button></div>` : ''}`)}
     ${sec('dat','doc','Datos de la moto y la orden', o.tipo, `<div class="grid2 small"><div><span class="muted">Modelo</span><br><b>${esc(o.modelo)}</b></div><div><span class="muted">Serie (VIN)</span><br><b>${esc(o.serie)}</b></div><div><span class="muted">Kilometraje</span><br><b class="num">${o.km.toLocaleString('es-MX')} km</b></div><div><span class="muted">Color · Placa</span><br><b>${esc(o.color)} · ${esc(o.placa)}</b></div><div><span class="muted">Combustible</span><br><b>${esc(o.comb)}</b></div><div><span class="muted">Ingreso</span><br><b>${fDT(o.ingreso)}</b></div><div class="field full"><span class="muted">Servicio a realizar</span><br><b>${esc(o.servicio)}</b></div></div>`)}
     ${sec('bit','clock','Tiempos y bitácora', o.horas, `<div class="grid2 small"><div><span class="muted">Tiempo del mecánico</span><br><b>${o.horas}</b></div><div><span class="muted">Detenida por refacciones</span><br><b>${o.etapa === 'refacciones' ? daysSince(o.lines.find(l => l.pedido)?.pedido.t || NOW) + 'd' : '0m'}</b></div></div><span class="muted small">La espera de refacciones no cuenta en el tiempo del mecánico.</span><div class="eyebrow">Bitácora · quién hizo qué (${o.bit.length})</div><div class="timeline">${[...o.bit].sort((a, b) => a.t - b.t).map(b => `<div><small>${fDT(b.t)} · ${b.who}</small>${esc(b.txt)}</div>`).join('')}</div><form class="inline-form" data-form="nota" data-f="${o.folio}"><input type="text" id="nota-in" placeholder="Nota rápida"><button class="btn sm" type="submit">${ico('plus')}Nota rápida</button></form>`)}
    </div>`;
@@ -917,6 +933,9 @@ const ACT = {
   clearcf: () => { S.clientFilter = null; render(); },
   chk: (d, e) => { const o = getO(d.f); o.check[+d.i] = e.target.checked; if (e.target.checked) addBit(o, 'Checklist: ' + ACT_CHECK[+d.i], o.mec); render(); },
   fillex: () => { S.form = blankForm({ tipo:'S.Preventivo', cliente:'Alejandro Fuentes', modelo:'Ninja 650', tel:'55 5600 1122', mail:'alejandro.fuentes@ejemplo.mx', dir:'Av. Insurgentes Sur 1000, Col. Del Valle, Benito Juárez, 03100, CDMX', color:'Verde', serie:'RA123456', km:'6020', comb:'1/2', placa:'DEM-321', servicio:'001 Servicio de 6,000 km\n002 Revisión de frenos', nota:'Sin observaciones', video:true, fotos:2 }); if (!S.formLines.length) S.formLines = PAQ.p2.lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })); render(); },
+  waGen: d => { const o = getO(d.f); S.wa = { f:o.folio, txt:waText(o) }; S.sec = 'con'; after(o, 'Borrador generado. Revísalo antes de enviarlo.'); },
+  waSend: d => { const o = getO(d.f); const v = (document.getElementById('wa-txt')?.value || S.wa?.txt || '').trim(); o.ultContacto = new Date(); addBit(o, 'Envió avance al cliente por WhatsApp: «' + v + '»'); notify(o, 'Avance enviado al cliente de ' + o.modelo); S.wa = null; after(o, 'Contacto registrado'); },
+  waClear: () => { S.wa = null; render(); },
   mecSet: d => { const st = mecState(); st.mec = d.m; st.sel = null; st.msgs = []; st.prop = null; render(); },
   mecSel: d => { const st = mecState(); st.sel = +d.f; st.msgs = []; st.prop = null; render(); },
   mecEx: () => { const st = mecState(); const o = getO(st.sel); if (!o) return; st.msgs.push({ who:st.mec, txt:MEC_EJEMPLO }); st.prop = parseAvance(o, MEC_EJEMPLO); st.msgs.push({ who:'IA', txt:'Detecté ' + st.prop.length + ' movimientos para la ficha de ' + code(o) + '. Revísalos a la derecha y aplica cuando estén bien.' }); render(); },
