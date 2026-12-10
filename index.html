@@ -356,7 +356,7 @@ const ACT_CHECK = ['Niveles de aceite y refrigerante','Torque de tornillería','
 
 const S = {
   logged:false, view:'hoy', open:null, sec:null, hoyIdx:0, tallerTab:'banderas', q:'', clientFilter:null,
-  notifOpen:false, menuOpen:false, modal:null, recep:null, mecdia:null, wa:null, mob:{ step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'' }, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
+  notifOpen:false, menuOpen:false, modal:null, recep:null, mecdia:null, wa:null, mob:{ step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'', busq:'', nuevo:false, ncTxt:'', nc:{ name:'', tel:'', mail:'', dir:'' } }, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
 };
 
 function lineTotal(l){ return l.cant * l.precio + l.mo; }
@@ -490,12 +490,36 @@ const MOB_SLOTS = [['frente','Frente'],['izquierda','Lateral izquierdo'],['derec
 const MOB_MODELOS = ['Ninja 400','Z900','Versys 650','Vulcan S','KLX 230','Z650'];
 const MOB_STEPS = ['Identificar','Fotos','Dictado','Checklist','Enviar'];
 function mobTaken(){ const m = S.mob; return MOB_SLOTS.filter(([k]) => m.fotos[k]).length + m.danos; }
-function mobCapture(){ const t = document.getElementById('mob-txt'); if (t) S.mob.dictado = t.value; const ob = document.getElementById('mob-obs'); if (ob) S.mob.obs = ob.value; }
+function mobCapture(){ const t = document.getElementById('mob-txt'); if (t) S.mob.dictado = t.value; const ob = document.getElementById('mob-obs'); if (ob) S.mob.obs = ob.value;
+  const q = document.getElementById('mob-q'); if (q) S.mob.busq = q.value;
+  const nt = document.getElementById('mob-nc-txt'); if (nt) S.mob.ncTxt = nt.value;
+  for (const k of ['name','tel','mail','dir']){ const el = document.getElementById('mob-nc-' + k); if (el) S.mob.nc[k] = el.value; } }
+function parseCliente(text){
+  const out = { name:'', tel:'', mail:'', dir:'' };
+  const mail = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/); if (mail) out.mail = mail[0];
+  const tel = text.match(/(\d{3}[\s-]?\d{3}[\s-]?\d{4}|\d{2}[\s-]?\d{4}[\s-]?\d{4})/); if (tel) out.tel = tel[1];
+  const nm = text.match(/(?:se llama|cliente(?: nuevo)?(?: es)?|llega)\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+){1,3})/); if (nm) out.name = nm[1];
+  const dir = text.match(/(?:vive en|dirección es|direccion es)\s+(.+?)(?:,?\s+(?:su teléfono|su correo|teléfono|correo)|$)/i); if (dir) out.dir = dir[1].trim().replace(/\.$/, '');
+  return out;
+}
 function mobStepBody(){
   const m = S.mob;
-  if (m.step === 1) return `<div class="field"><label>Cliente</label><div class="mchips">${CLI.slice(0,8).map((c, i) => `<button class="mchip ${m.ci === i ? 'on' : ''}" data-act="mobCli" data-i="${i}">${esc(c.name)}</button>`).join('')}</div></div>
-  <div class="field"><label>Modelo</label><div class="mchips">${MOB_MODELOS.map(x => `<button class="mchip ${m.modelo === x ? 'on' : ''}" data-act="mobMod" data-v="${x}">${x}</button>`).join('')}</div></div>
-  <p class="ph-note">¿Cliente nuevo? Se captura aquí mismo y queda registrado al enviar la recepción.</p>`;
+  if (m.step === 1) {
+    const q = m.busq || '';
+    const res = CLI.filter(c => !q || norm(c.name).includes(norm(q))).slice(0, 6);
+    const head = `<div class="mchips"><button class="mchip ${!m.nuevo ? 'on' : ''}" data-act="mobMode" data-v="buscar">Ya es cliente · buscar</button><button class="mchip ${m.nuevo ? 'on' : ''}" data-act="mobMode" data-v="nuevo">Cliente nuevo · dictar</button></div>`;
+    const modelo = `<div class="field"><label>Modelo</label><div class="mchips">${MOB_MODELOS.map(x => `<button class="mchip ${m.modelo === x ? 'on' : ''}" data-act="mobMod" data-v="${x}">${x}</button>`).join('')}</div></div>`;
+    if (!m.nuevo) return head + `<div class="field"><label for="mob-q">Buscar por nombre</label><div style="display:flex;gap:8px"><input id="mob-q" type="search" placeholder="Ej.: Navarro" value="${esc(q)}" style="flex:1"><button class="btn sm" data-act="mobSearch">Buscar</button></div></div>
+    ${res.length ? `<div class="field"><label>${q ? 'Resultados' : 'Clientes frecuentes'}</label><div class="mchips">${res.map(c => `<button class="mchip ${m.ci === c.id ? 'on' : ''}" data-act="mobCli" data-i="${c.id}">${esc(c.name)}</button>`).join('')}</div></div>` : `<p class="ph-note">Sin resultados para «${esc(q)}». Casi siempre es cliente nuevo: captúralo dictando sus datos.</p>`}
+    <p class="ph-note">Los clientes viven en SAP y la app no se conecta con SAP: su base se va llenando con cada recepción.</p>` + modelo;
+    return head + `<div class="field"><label for="mob-nc-txt">Dicta los datos del cliente</label><textarea id="mob-nc-txt" rows="3" placeholder="Se llama…, su teléfono es…, su correo es…, vive en…">${esc(m.ncTxt || '')}</textarea></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="mobNcEx">Probar con un dictado de ejemplo</button><button class="btn sm primary" data-act="mobNcParse">Interpretar con IA</button></div>
+    <div class="field"><label for="mob-nc-name">Nombre</label><input id="mob-nc-name" type="text" value="${esc(m.nc.name)}"></div>
+    <div class="field"><label for="mob-nc-tel">Teléfono</label><input id="mob-nc-tel" type="tel" value="${esc(m.nc.tel)}"></div>
+    <div class="field"><label for="mob-nc-mail">Correo</label><input id="mob-nc-mail" type="email" value="${esc(m.nc.mail)}"></div>
+    <div class="field"><label for="mob-nc-dir">Dirección</label><input id="mob-nc-dir" type="text" value="${esc(m.nc.dir)}"></div>
+    <p class="ph-note">Al enviar la recepción, la ficha del cliente queda creada en la app (pendiente de su alta en SAP).</p>` + modelo;
+  }
   if (m.step === 2) return `<p class="ph-note">Rodea la moto y toma la ronda completa. Estas fotos son la evidencia del estado en que llegó.</p><div class="slots">${MOB_SLOTS.map(([k, t]) => m.fotos[k]
     ? `<div class="slot ok"><img src="https://picsum.photos/seed/mx${k}/300/200" alt="${t}"><b>${t} · lista</b><button class="btn sm" data-act="mobFoto" data-k="${k}">Retomar</button></div>`
     : `<div class="slot"><b>${t}</b><button class="btn sm primary" data-act="mobFoto" data-k="${k}">Tomar foto</button></div>`).join('')}</div>
@@ -508,7 +532,7 @@ function mobStepBody(){
   if (m.step === 4) return `<div class="field"><label>Combustible al llegar</label><div class="mchips">${['Vacío','1/4','1/2','3/4','Lleno'].map(x => `<button class="mchip ${m.comb === x ? 'on' : ''}" data-act="mobComb" data-v="${x}">${x}</button>`).join('')}</div></div>
   <div class="field"><label>Qué deja el cliente con la moto</label><div class="mchips">${['Casco','Maletas','Documentos','Herramienta'].map(x => `<button class="mchip ${m.acc[x] ? 'on' : ''}" data-act="mobAcc" data-k="${x}">${x}</button>`).join('')}</div></div>
   <div class="field"><label for="mob-obs">Observaciones visibles</label><textarea id="mob-obs" rows="3" placeholder="Rayones, golpes, piezas faltantes…">${esc(m.obs)}</textarea></div>`;
-  const c = CLI[m.ci];
+  const c = m.nuevo ? { name: (m.nc.name || 'Cliente nuevo') + ' · nuevo' } : CLI[m.ci];
   return `<div class="card pad" style="display:flex;flex-direction:column;gap:2px"><span class="eyebrow">Resumen de la recepción</span>
   ${[['Cliente', c.name],['Modelo', m.modelo],['Kilometraje', m.parse && m.parse.km ? m.parse.km.toLocaleString('es-MX') + ' km' : '—'],['Serie', (m.parse && m.parse.serie) || '—'],['Placa', (m.parse && m.parse.placa) || '—'],['Fotos', mobTaken() + ' (ronda + daños)'],['Combustible', m.comb],['Deja', Object.keys(m.acc).filter(k => m.acc[k]).join(', ') || 'Nada'],['Lo que pide', (m.parse && m.parse.nota) || '—']].map(([k, v]) => `<div class="ph-kv"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
   <button class="btn primary" data-act="mobSend" style="justify-content:center;padding:14px">Enviar recepción</button>
@@ -522,6 +546,7 @@ V.movil = () => `<div class="wrap"><div class="phone-wrap">
     <b>Cómo llega al teléfono</b>
     <span class="small">Es la misma aplicación web (HTML): se instala desde el navegador con «Agregar a pantalla de inicio». Sin tiendas, sin cuentas de desarrollador, y sirve igual en iPhone y Android.</span>
     <span class="small">Abre directo en el asistente de recepción, a pantalla completa, como una app.</span>
+    <span class="small">Los clientes casi siempre son nuevos y viven en SAP, sin conexión con la app: se dictan en la recepción, la ficha se crea sola y la base de la app se va llenando.</span>
     <span class="small">El mismo patrón aplica para los mecánicos: actualizan por mensaje directo dentro de la app y la computadora solo refleja el avance.</span>
     <span class="small">Si el wifi del patio falla, el borrador se guarda en el teléfono y se envía al volver la señal.</span>
   </div>
@@ -1013,6 +1038,10 @@ const ACT = {
   waGen: d => { const o = getO(d.f); S.wa = { f:o.folio, txt:waText(o) }; S.sec = 'con'; after(o, 'Borrador generado. Revísalo antes de enviarlo.'); },
   waSend: d => { const o = getO(d.f); const v = (document.getElementById('wa-txt')?.value || S.wa?.txt || '').trim(); o.ultContacto = new Date(); addBit(o, 'Envió avance al cliente por WhatsApp: «' + v + '»'); notify(o, 'Avance enviado al cliente de ' + o.modelo); S.wa = null; after(o, 'Contacto registrado'); },
   waClear: () => { S.wa = null; render(); },
+  mobMode: d => { mobCapture(); S.mob.nuevo = d.v === 'nuevo'; render(); },
+  mobSearch: () => { mobCapture(); render(); },
+  mobNcEx: () => { S.mob.ncTxt = 'Cliente nuevo, se llama Arturo Beltrán, su teléfono es 686 214 8890, su correo es arturo.beltran@gmail.com y vive en Avenida Reforma 1200, Mexicali.'; render(); },
+  mobNcParse: () => { mobCapture(); const pc = parseCliente(S.mob.ncTxt); for (const k of ['name','tel','mail','dir']) if (pc[k]) S.mob.nc[k] = pc[k]; render(); toast('Datos del cliente interpretados'); },
   mobGo: d => { mobCapture(); S.mob.step = Math.min(5, Math.max(1, +d.v)); render(); },
   mobCli: d => { S.mob.ci = +d.i; render(); },
   mobMod: d => { S.mob.modelo = d.v; render(); },
@@ -1022,11 +1051,13 @@ const ACT = {
   mobParse: () => { mobCapture(); const r = parseRecep(S.mob.dictado); const f = r.form; S.mob.parse = { cliente: f.cliente || null, ci: f.cliente ? CLI.findIndex(c => c.name === f.cliente) : null, modelo: f.modelo || null, km: f.km ? +f.km : null, serie: f.serie || null, placa: f.placa || null, comb: f.comb || null, tipo: f.tipo, nota: f.nota || null, servicio: f.servicio || null }; const pp = S.mob.parse; if (pp.ci != null && pp.ci >= 0) S.mob.ci = pp.ci; if (pp.modelo) S.mob.modelo = pp.modelo; if (pp.comb) S.mob.comb = pp.comb; render(); toast('Dictado interpretado'); },
   mobComb: d => { S.mob.comb = d.v; render(); },
   mobAcc: d => { S.mob.acc[d.k] = !S.mob.acc[d.k]; render(); },
-  mobReset: () => { S.mob = { step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'' }; render(); },
+  mobReset: () => { S.mob = { step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'', busq:'', nuevo:false, ncTxt:'', nc:{ name:'', tel:'', mail:'', dir:'' } }; render(); },
   mobSend: () => { mobCapture(); const m = S.mob, pp = m.parse, n = mobTaken(); const folio = S.next++; const accList = Object.keys(m.acc).filter(k => m.acc[k]).join(', ') || 'nada';
-    const o = mk(folio, 'KW', m.modelo, m.ci, (pp && pp.tipo) || 'S.Correctivo', 'recepcion', null, null, 0, n, (pp && pp.km) || 0, (pp && pp.serie) || '', '', 'p6', { nota: (pp && pp.nota) || 'Recepción desde el teléfono.', placa: pp ? pp.placa : null, comb: m.comb, fotos: n });
+    let ci = m.ci; if (m.nuevo && m.nc.name.trim()){ ci = CLI.length; CLI.push({ id: ci, name: m.nc.name.trim(), tel: m.nc.tel || '', mail: m.nc.mail || '', dir: m.nc.dir || '' }); }
+    const o = mk(folio, 'KW', m.modelo, ci, (pp && pp.tipo) || 'S.Correctivo', 'recepcion', null, null, 0, n, (pp && pp.km) || 0, (pp && pp.serie) || '', '', 'p6', { nota: (pp && pp.nota) || 'Recepción desde el teléfono.', placa: pp ? pp.placa : null, comb: m.comb, fotos: n });
     o.bit.push({ t: new Date(), who: 'ML', txt: 'Recepción capturada en el teléfono: ronda de ' + n + ' fotos' + (m.danos ? ' (incluye ' + m.danos + ' de daño)' : '') + '. El cliente deja: ' + accList + '.' + (m.obs ? ' Observaciones: ' + m.obs : '') });
-    S.mob = { step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'' };
+    if (m.nuevo) o.bit.push({ t: new Date(), who: 'ML', txt: 'Cliente nuevo: su ficha se creó en la app con los datos dictados en la recepción (pendiente de alta en SAP).' });
+    S.mob = { step:1, ci:2, modelo:'Versys 650', fotos:{}, danos:0, dictado:'', parse:null, comb:'1/2', acc:{}, obs:'', busq:'', nuevo:false, ncTxt:'', nc:{ name:'', tel:'', mail:'', dir:'' } };
     S.view = 'tablero'; S.open = folio; render(); toast('Recepción enviada: ' + code(o) + ' ya está en el tablero de la computadora'); },
   mecSet: d => { const st = mecState(); st.mec = d.m; st.sel = null; st.msgs = []; st.prop = null; render(); },
   mecSel: d => { const st = mecState(); st.sel = +d.f; st.msgs = []; st.prop = null; render(); },
