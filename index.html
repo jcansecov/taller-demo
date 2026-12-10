@@ -330,7 +330,7 @@ const ACT_CHECK = ['Niveles de aceite y refrigerante','Torque de tornillería','
 
 const S = {
   logged:false, view:'hoy', open:null, sec:null, hoyIdx:0, tallerTab:'banderas', q:'', clientFilter:null,
-  notifOpen:false, menuOpen:false, modal:null, recep:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
+  notifOpen:false, menuOpen:false, modal:null, recep:null, mecdia:null, next:30131, nextAct:30111, form:null, formLines:[], notifs:[], orders:[], citas:[]
 };
 
 function lineTotal(l){ return l.cant * l.precio + l.mo; }
@@ -447,11 +447,11 @@ function boardCard(o){
 /* ===== vistas ===== */
 const NAV = [
   ['hoy','Hoy','check'],['taller','Taller','flag'],['tablero','Tablero','grid'],['asignar','Por asignar','clock'],['calendario','Calendario','cal'],
-  ['citas','Citas y recolecciones','truck'],['nueva','Nueva orden','plus'],['recep','Recepción con IA','chat'],['ordenes','Órdenes','list'],['clientes','Clientes','id'],
+  ['citas','Citas y recolecciones','truck'],['nueva','Nueva orden','plus'],['recep','Recepción con IA','chat'],['mecdia','Día del mecánico','wrench'],['ordenes','Órdenes','list'],['clientes','Clientes','id'],
   ['refacciones','Pendientes de refacciones','box'],['archivados','Archivados','archive'],['mecanicos','Mecánicos','wrench'],
   ['activaciones','Activaciones','bolt'],['reportes','Reportes','chart'],['usuarios','Usuarios','users']
 ];
-const TITLES = { hoy:'Hoy', taller:'Taller', tablero:'Tablero', asignar:'Por asignar', calendario:'Calendario', citas:'Citas y recolecciones', nueva:'Nueva orden de servicio', recep:'Recepción con IA', ordenes:'Todas las órdenes', clientes:'Clientes', refacciones:'Pendientes de refacciones', archivados:'Archivados', mecanicos:'Carga por mecánico', activaciones:'Activaciones de motos nuevas', reportes:'Reportes del taller', usuarios:'Usuarios y permisos' };
+const TITLES = { hoy:'Hoy', taller:'Taller', tablero:'Tablero', asignar:'Por asignar', calendario:'Calendario', citas:'Citas y recolecciones', nueva:'Nueva orden de servicio', recep:'Recepción con IA', mecdia:'El día del mecánico', ordenes:'Todas las órdenes', clientes:'Clientes', refacciones:'Pendientes de refacciones', archivados:'Archivados', mecanicos:'Carga por mecánico', activaciones:'Activaciones de motos nuevas', reportes:'Reportes del taller', usuarios:'Usuarios y permisos' };
 function badge(k){
   if (k === 'hoy' || k === 'asignar') return pendientes().length;
   if (k === 'refacciones') return conPedidos().length;
@@ -730,6 +730,69 @@ V.recep = () => {
   <div style="display:flex;flex-direction:column;gap:16px">${prop}</div></div></div>`;
 };
 
+
+/* ----- día del mecánico: dicta el avance y la ficha se mueve sola ----- */
+const PARTES = [
+  [/kit de arrastre|cadena/, 'p3', 0], [/balata/, 'p4', 0], [/liquido de frenos|líquido de frenos/, 'p4', 1],
+  [/regulador/, 'p6', 1], [/filtro de aire/, 'p2', 2], [/filtro de aceite/, 'p1', 1], [/bujia|bujía/, 'p2', 3], [/aceite/, 'p1', 0]
+];
+function parseAvance(o, text){
+  const t = ' ' + norm(text) + ' ';
+  const acts = [{ tipo:'bit', txt:'Avance dictado: «' + text.trim() + '»' }];
+  // refacción a pedir
+  if (/pedir|pide|ocupo|se ocupa|hay que pedir|falta(n)? /.test(t)){
+    let done = false;
+    for (const [re, pk, li] of PARTES){
+      if (re.test(t)){
+        const L = PAQ[pk].lines[li];
+        const ex = o.lines.find(l => l.sku === L[0]);
+        if (ex){ if (ex.estado !== 'Ordenada'){ ex.estado = 'Ordenada'; ex.pedido = { t:new Date(), who:'Partes', nota:'Pedido dictado por el mecánico' }; acts.push({ tipo:'ref', txt:'Marcar en pedido: ' + L[1], sku:L[0] }); } }
+        else acts.push({ tipo:'refnew', txt:'Pedir refacción: ' + L[1], line:{ sku:L[0], desc:L[1], cant:1, precio:L[3], mo:0, estado:'Ordenada', pedido:{ t:new Date(), who:'Partes', nota:'Pedido dictado por el mecánico' } } });
+        done = true; break;
+      }
+    }
+    if (!done){
+      const m = text.match(/(?:pedir|pide|ocupo|falta)\s+(?:un[oa]?\s+|el\s+|la\s+|los\s+|las\s+)?([^.,;]+)/i);
+      if (m) acts.push({ tipo:'refnew', txt:'Pedir refacción: ' + m[1].trim(), line:{ sku:'MANUAL', desc:m[1].trim(), cant:1, precio:0, mo:0, estado:'Ordenada', pedido:{ t:new Date(), who:'Partes', nota:'Pedido dictado por el mecánico' } } });
+    }
+    if (acts.some(a => a.tipo === 'ref' || a.tipo === 'refnew') && o.etapa !== 'refacciones') acts.push({ tipo:'etapa', txt:'La moto pasa a «Esperando refacciones»', etapa:'refacciones' });
+  }
+  // fotos
+  const fm = text.match(/(\d+)\s*fotos/i);
+  if (fm) acts.push({ tipo:'fotos', txt:'Registrar ' + fm[1] + ' fotos del avance', n:+fm[1] });
+  // autorización del cliente
+  if (/autoriz/.test(t) && o.etapa === 'autorizar') acts.push({ tipo:'etapa', txt:'El cliente autorizó: la moto regresa a taller', etapa:'taller' });
+  // subir a taller
+  if (/(ya la subi|ya subi|ya la subí|en plancha)/.test(t) && o.etapa === 'recepcion') acts.push({ tipo:'etapa', txt:'Subir la moto a taller', etapa:'taller' });
+  // terminar trabajo
+  if (/(ya termin|termine|terminé|ya quedo|ya quedó|trabajo listo)/.test(t) && o.etapa === 'taller') acts.push({ tipo:'etapa', txt:'Trabajo terminado: pasa a lavado', etapa:'lavado' });
+  return acts;
+}
+function mecState(){ if (!S.mecdia) S.mecdia = { mec:'LR', sel:null, msgs:[], prop:null }; return S.mecdia; }
+function mecQueue(ini){ return S.orders.filter(o => o.mec === ini && ACTIVE.includes(o.etapa)); }
+V.mecdia = () => {
+  const st = mecState();
+  const q = mecQueue(st.mec);
+  const o = st.sel ? getO(st.sel) : null;
+  const prop = st.prop && o ? `<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">La IA propone · ${esc(mecName(st.mec))} confirma</div>
+  <div style="display:flex;flex-direction:column;gap:6px">${st.prop.map(a => `<div class="ia-row"><span class="k">${a.tipo === 'bit' ? 'Bitácora' : a.tipo === 'etapa' ? 'Estatus' : a.tipo === 'fotos' ? 'Fotos' : 'Refacciones'}</span><span class="v">${esc(a.txt)}</span></div>`).join('')}</div>
+  <div class="small muted">Nada se mueve hasta que el mecánico toca «Aplicar».</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="mecApply">${ico('check')}Aplicar todo</button><button class="btn" data-act="mecClear">Descartar</button></div></div>`
+  : `<div class="card pad"><div class="eyebrow">La IA propone</div><p class="muted small" style="margin:8px 0 0">${o ? 'Dicta el avance de esta orden y aquí aparece lo que se movería en su ficha: bitácora, estatus, refacciones y fotos.' : 'Elige una orden de la fila del mecánico para dictarle un avance.'}</p></div>`;
+  return `<div class="wrap wide"><div style="display:flex;gap:8px;flex-wrap:wrap">${MECS.map(m => `<button class="btn ${st.mec === m.ini ? 'primary' : ''}" data-act="mecSet" data-m="${m.ini}">${ico('wrench')}${m.name} · ${mecQueue(m.ini).length} motos</button>`).join('')}</div>
+  <div class="new-grid"><div style="display:flex;flex-direction:column;gap:16px"><div class="card pad" style="display:flex;flex-direction:column;gap:10px"><div class="eyebrow">Fila de ${esc(mecName(st.mec))}</div>
+  ${q.length ? q.map(x => `<button class="row" data-act="mecSel" data-f="${x.folio}" style="${st.sel === x.folio ? 'outline:2px solid var(--accent)' : ''}"><span class="dot ${flag(x)}"></span><span class="body"><span class="t">${esc(x.modelo)} <span class="meta">· ${code(x)} · ${esc(cli(x).name)}</span></span><br><span class="s">${ETAPA[x.etapa]} · ${daysSince(x.ingreso)} días en el taller</span></span><span class="chev">${ico('chev')}</span></button>`).join('') : '<p class="muted small" style="margin:0">Este mecánico no tiene motos asignadas activas.</p>'}
+  </div>
+  ${o ? `<div class="card pad" style="display:flex;flex-direction:column;gap:12px"><div class="eyebrow">Dictar avance · ${code(o)} ${esc(o.modelo)}</div>
+  <div style="display:flex;flex-direction:column;gap:8px">${st.msgs.map(m => `<div class="msg ${m.who !== 'IA' ? 'me' : ''}"><small>${m.who === 'IA' ? 'IA' : esc(mecName(st.mec))} · ${fTime(new Date())}</small>${esc(m.txt)}</div>`).join('') || '<p class="muted small" style="margin:0">Sin dictados todavía en esta orden.</p>'}</div>
+  <form class="inline-form" data-form="mecav"><input type="text" id="mecav-in" placeholder="Dicta: «ya cambié… hay que pedir… subí 4 fotos»" autocomplete="off"><button class="btn primary" type="submit">Enviar</button></form>
+  <div><button class="btn sm" data-act="mecEx">${ico('doc')}Probar con un dictado de ejemplo</button></div>
+  <p class="muted small" style="margin:0">En la app real esto entra por voz desde el teléfono del mecánico. Aquí es texto, con el mismo principio.</p></div>` : ''}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:16px">${prop}</div></div></div>`;
+};
+const MEC_EJEMPLO = 'Ya cambié las balatas y el líquido de frenos, pero la cadena ya no da más: hay que pedir un kit de arrastre. Subí 4 fotos del avance.';
+
 /* ----- detalle de orden ----- */
 function nextActions(o){
   const A = [];
@@ -854,6 +917,21 @@ const ACT = {
   clearcf: () => { S.clientFilter = null; render(); },
   chk: (d, e) => { const o = getO(d.f); o.check[+d.i] = e.target.checked; if (e.target.checked) addBit(o, 'Checklist: ' + ACT_CHECK[+d.i], o.mec); render(); },
   fillex: () => { S.form = blankForm({ tipo:'S.Preventivo', cliente:'Alejandro Fuentes', modelo:'Ninja 650', tel:'55 5600 1122', mail:'alejandro.fuentes@ejemplo.mx', dir:'Av. Insurgentes Sur 1000, Col. Del Valle, Benito Juárez, 03100, CDMX', color:'Verde', serie:'RA123456', km:'6020', comb:'1/2', placa:'DEM-321', servicio:'001 Servicio de 6,000 km\n002 Revisión de frenos', nota:'Sin observaciones', video:true, fotos:2 }); if (!S.formLines.length) S.formLines = PAQ.p2.lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })); render(); },
+  mecSet: d => { const st = mecState(); st.mec = d.m; st.sel = null; st.msgs = []; st.prop = null; render(); },
+  mecSel: d => { const st = mecState(); st.sel = +d.f; st.msgs = []; st.prop = null; render(); },
+  mecEx: () => { const st = mecState(); const o = getO(st.sel); if (!o) return; st.msgs.push({ who:st.mec, txt:MEC_EJEMPLO }); st.prop = parseAvance(o, MEC_EJEMPLO); st.msgs.push({ who:'IA', txt:'Detecté ' + st.prop.length + ' movimientos para la ficha de ' + code(o) + '. Revísalos a la derecha y aplica cuando estén bien.' }); render(); },
+  mecApply: () => { const st = mecState(); const o = getO(st.sel); if (!o || !st.prop) return; const ini = st.mec;
+    st.prop.forEach(a => {
+      if (a.tipo === 'bit') addBit(o, a.txt, ini);
+      if (a.tipo === 'ref') { const l = o.lines.find(x => x.sku === a.sku); if (l){ l.estado = 'Ordenada'; l.pedido = { t:new Date(), who:'Partes', nota:'Pedido dictado por el mecánico' }; } addBit(o, a.txt, ini); }
+      if (a.tipo === 'refnew') { o.lines.push(a.line); addBit(o, a.txt, ini); }
+      if (a.tipo === 'fotos') { o.fotos = (o.fotos || 0) + a.n; addBit(o, 'Subió ' + a.n + ' fotos del avance', ini); }
+      if (a.tipo === 'etapa') { o.etapa = a.etapa; addBit(o, a.txt, ini); }
+    });
+    notify(o, mecName(ini) + ' dictó un avance en ' + o.modelo, ini);
+    st.msgs.push({ who:'IA', txt:'Aplicado. La ficha de ' + code(o) + ' ya trae el avance, firmado por ' + mecName(ini) + '.' });
+    st.prop = null; render(); toast('Avance aplicado a ' + code(o)); },
+  mecClear: () => { mecState().prop = null; render(); },
   recepEx: () => { const r = recepState(); r.msgs.push({ who:'ML', txt:RECEP_EJEMPLO }); const p = parseRecep(RECEP_EJEMPLO); r.prop = p; r.msgs.push({ who:'IA', txt:'Listo. Llené la orden de ' + (p.form.cliente || 'el cliente') + ' (' + (p.form.modelo || 'modelo sin detectar') + '). Revisa la propuesta y aplícala cuando esté bien.' }); render(); },
   recepApply: () => { const r = recepState(); if (!r.prop) return; S.form = { ...r.prop.form }; S.formLines = r.prop.paq ? PAQ[r.prop.paq].lines.map(l => ({ sku:l[0], desc:l[1], cant:l[2], precio:l[3], mo:l[4], estado:'En stock' })) : []; S.recep = null; go('nueva'); toast('Datos cargados. Completa lo que falta y crea la orden.'); },
   recepClear: () => { S.recep = null; render(); },
@@ -893,6 +971,7 @@ document.addEventListener('input', e => {
 document.addEventListener('submit', e => {
   e.preventDefault(); const f = e.target;
   if (f.dataset.form === 'login') { S.logged = true; render(); return; }
+  if (f.dataset.form === 'mecav') { const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return; const st = mecState(); const o = getO(st.sel); if (!o) return; st.msgs.push({ who:st.mec, txt:v }); st.prop = parseAvance(o, v); st.msgs.push({ who:'IA', txt:'Detecté ' + st.prop.length + ' movimientos para la ficha de ' + code(o) + '. Revísalos a la derecha y aplica cuando estén bien.' }); render(); return; }
   if (f.dataset.form === 'recep') { const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return; const r = recepState(); r.msgs.push({ who:'ML', txt:v }); const p = parseRecep(v); r.prop = p; r.msgs.push({ who:'IA', txt:'Listo. Detecté ' + (p.found.length ? p.found.join(', ') : 'poco todavía') + '. Revisa la propuesta a la derecha y aplícala cuando esté bien.' }); render(); return; }
   const o = getO(f.dataset.f); const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return;
   if (f.dataset.form === 'msg') { o.msgs.push({ who:'ML', t:new Date(), txt:v }); }
